@@ -56,9 +56,9 @@ interface CategoryAdaptiveCost {
 const DEPTH_COST: number = 1; // Base cost for each conversion step. Higher values will make the algorithm prefer shorter paths more strongly.
 const DEFAULT_CATEGORY_CHANGE_COST: number = 0.6; // Default cost for category changes not specified in CATEGORY_CHANGE_COSTS
 const LOSSY_COST_MULTIPLIER: number = 1.4; // Cost multiplier for lossy conversions. Higher values will make the algorithm prefer lossless conversions more strongly.
-const HANDLER_PRIORITY_COST: number = 0.02; // Cost multiplier for handler priority. Higher values will make the algorithm prefer handlers with higher priority more strongly.
-const FORMAT_PRIORITY_COST: number = 0.05; // Cost multiplier for format priority. Higher values will make the algorithm prefer formats with higher priority more strongly.
-const ANY_OUTPUT_COST: number = 3; // Estimated cost from the ANY node to any other format. The real formats are only known after the step runs, so this is an optimistic guess that should lose to known conversion paths.
+const SPECIFICITY_COST: number = 0.05; // Cost per step × log2(formats the handler supports). Prefers specific handlers over generic ones.
+const CONNECTIVITY_COST: number = 0.05; // Cost per step × log2(handlers / handlers that read the output). Prefers widely readable intermediates.
+const ANY_OUTPUT_COST: number = 20; // Estimated cost from the ANY node to any other format. The real formats are only known after the step runs, so any known conversion path should win over it.
 const ANY_INPUT_COST: number = 2; // Extra cost for edges into handlers that accept SpecialFormats.ANY. Discourages generic "pack" conversions so the algorithm prefers more specific conversion paths (e.g. rename-then-convert over wrapping a file as-is).
 
 const LOG_FREQUENCY = 1000;
@@ -113,7 +113,8 @@ export class TraversionGraph {
   // lookup caches rebuilt on every init() call
   private nodeIndexByIdentifier = new Map<string, number>();
   private handlerByName = new Map<string, HandlerDefinition>();
-  private formatPriorityByHandler = new Map<string, Map<string, number>>();
+  private formatCountByHandler = new Map<string, number>();
+  private readersByFormat = new Map<string, number>();
   private handlerPairs = new Map<string, Set<string>>();
   private incomingEdges: number[][] = [];
   private edgeCostCache = new Map<string, number[]>();
@@ -223,15 +224,14 @@ export class TraversionGraph {
     // rebuild lookup caches
     this.nodeIndexByIdentifier.clear();
     this.handlerByName = new Map(handlers.map((h) => [h.name, h]));
-    this.formatPriorityByHandler = new Map(
-      handlers.map((h) => {
-        const priorities = new Map<string, number>();
-        (h.supportedFormats ?? []).forEach((f, i) => {
-          if (!priorities.has(f.mime)) priorities.set(f.mime, i);
-        });
-        return [h.name, priorities];
-      }),
-    );
+    this.formatCountByHandler.clear();
+    this.readersByFormat.clear();
+    for (const h of handlers) {
+      const formats = (h.supportedFormats ?? []).filter((f) => f.mime !== SpecialFormats.ANY.mime);
+      this.formatCountByHandler.set(h.name, new Set(formats.map(formatIdentifier)).size);
+      const read = new Set(formats.filter((f) => f.from).map(formatIdentifier));
+      for (const id of read) this.readersByFormat.set(id, (this.readersByFormat.get(id) ?? 0) + 1);
+    }
     this.handlerPairs.clear();
     for (const c of this.categoryChangeCosts) {
       if (!c.handler) continue;
@@ -243,7 +243,6 @@ export class TraversionGraph {
     console.log("Initializing traversion graph...");
     const startTime = performance.now();
 
-    let handlerIndex = 0;
     handlers.forEach((handler) => {
       let fromIndices: Array<{ format: FileFormat; index: number }> = [];
       let toIndices: Array<{ format: FileFormat; index: number }> = [];
@@ -266,7 +265,7 @@ export class TraversionGraph {
         toIndices.forEach((to) => {
           // No self-loops for special.ANY
           if (from.index === to.index && formatIdentifier(from.format) === ANY_IDENTIFIER) return;
-          const costs = this.costFunction(from, to, strictCategories, handler.name, handlerIndex);
+          const costs = this.costFunction(from, to, strictCategories, handler.name);
           this.edges.push({
             from: from,
             to: to,
@@ -277,7 +276,6 @@ export class TraversionGraph {
           this.nodes[from.index].edges.push(this.edges.length - 1);
         });
       });
-      handlerIndex++;
     });
 
     this.anyIndex = this.nodeIndexByIdentifier.get(ANY_IDENTIFIER) ?? -1;
@@ -286,7 +284,7 @@ export class TraversionGraph {
     // These handlers can accept any format as input, so we create edges
     // from every known format node to their output formats. Edges from the ANY node itself
     // (passing on everything an ANY output produced) are regular edges created above.
-    handlers.forEach((handler, hIndex) => {
+    handlers.forEach((handler) => {
       if (!handler.supportedFormats?.some((f) => f.from && f.mime === SpecialFormats.ANY.mime))
         return;
       if (!handler.supportedFormats) return;
@@ -320,7 +318,6 @@ export class TraversionGraph {
             { format: to.format, index: to.index },
             strictCategories,
             handler.name,
-            hIndex,
           );
           costs.push({ reason: "Any input surcharge", cost: ANY_INPUT_COST });
           this.edges.push({
@@ -352,7 +349,6 @@ export class TraversionGraph {
     to: { format: FileFormat; index: number },
     strictCategories: boolean,
     handler: string,
-    handlerIndex: number,
   ) {
     const costs: CostEntry[] = [{ reason: "Base step", cost: DEPTH_COST }];
     const addCategoryCost = (from: string, to: string, cost: number) =>
@@ -406,21 +402,21 @@ export class TraversionGraph {
       } // If multiple category changes are involved, use the lowest cost defined for those changes. This allows for more nuanced cost calculations when formats belong to multiple categories.
     }
 
-    // Add cost based on handler priority
+    // Prefer specific handlers: generic ones (many formats) pay more per step
+    const formatCount = Math.max(1, this.formatCountByHandler.get(handler) ?? 1);
     costs.push({
-      reason: `Handler priority (${handlerIndex})`,
-      cost: HANDLER_PRIORITY_COST * handlerIndex,
+      reason: `Specificity (${formatCount} formats)`,
+      cost: SPECIFICITY_COST * Math.log2(formatCount),
     });
 
-    // Add cost based on format priority. ANY is priced by ANY_OUTPUT_COST instead, wherever it is listed.
-    const formatPriority =
-      to.format.mime === SpecialFormats.ANY.mime
-        ? 0
-        : (this.formatPriorityByHandler.get(handler)?.get(to.format.mime) ?? 0);
-    costs.push({
-      reason: `Format priority (${formatPriority})`,
-      cost: FORMAT_PRIORITY_COST * formatPriority,
-    });
+    // Prefer outputs that many handlers can read. ANY is priced by ANY_OUTPUT_COST instead.
+    if (to.format.mime !== SpecialFormats.ANY.mime) {
+      const readers = Math.max(1, this.readersByFormat.get(formatIdentifier(to.format)) ?? 0);
+      costs.push({
+        reason: `Connectivity (${readers} readers)`,
+        cost: CONNECTIVITY_COST * Math.log2(this.handlers.length / readers),
+      });
+    }
 
     // Add cost multiplier for lossy conversions
     if (!to.format.lossless) {
