@@ -20,6 +20,24 @@
           };
         });
 
+      apps = forAllSystems (system:
+        let pkgs = nixpkgs.legacyPackages.${system}; in {
+          default = {
+            type = "app";
+            program = "${self.packages.${system}.desktop}/bin/convert-to-it";
+            meta.description = "Desktop app";
+          };
+          web = {
+            type = "app";
+            program = "${pkgs.writeShellScript "convert-to-it-serve" ''
+              port=''${PORT:-8000}
+              echo "Serving on http://localhost:$port"
+              exec ${pkgs.python3}/bin/python3 -m http.server "$port" --bind 127.0.0.1 --directory ${self.packages.${system}.web}
+            ''}";
+            meta.description = "Static site on http://localhost:$PORT (default 8000)";
+          };
+        });
+
       packages = forAllSystems (system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
@@ -109,10 +127,8 @@
           };
 
           commit = self.shortRev or self.dirtyShortRev or "unknown";
-        in {
-          default = pkgs.stdenvNoCC.mkDerivation {
-            pname = "convert-to-it";
-            version = commit;
+
+          common = {
             inherit src;
             nativeBuildInputs = [ pkgs.bun pkgs.git pkgs.gnutar pkgs.nodejs ];
             env = {
@@ -120,14 +136,23 @@
               PUPPETEER_EXECUTABLE_PATH = "${pkgs.chromium}/bin/chromium";
               VITE_COMMIT_SHA = commit;
             };
-            buildPhase = ''
-              export HOME=$TMPDIR
-              cp -a ${bunDeps}/node_modules node_modules
-              chmod -R u+w node_modules
-              patchShebangs node_modules
-              mkdir -p .cache/convert-build
-              cp -a ${vendor}/. .cache/convert-build/
-              chmod -R u+w .cache/convert-build
+          };
+
+          prepare = ''
+            export HOME=$TMPDIR
+            cp -a ${bunDeps}/node_modules node_modules
+            chmod -R u+w node_modules
+            patchShebangs node_modules
+            export PATH=$PWD/node_modules/.bin:$PATH
+            mkdir -p .cache/convert-build
+            cp -a ${vendor}/. .cache/convert-build/
+            chmod -R u+w .cache/convert-build
+          '';
+
+          web = pkgs.stdenvNoCC.mkDerivation (common // {
+            pname = "convert-to-it-web";
+            version = commit;
+            buildPhase = prepare + ''
               bun run build
               bun run cache:build
             '';
@@ -139,7 +164,37 @@
               description = "Truly universal browser-based file converter";
               platforms = lib.platforms.linux;
             };
-          };
+          });
+
+          desktop = pkgs.stdenvNoCC.mkDerivation (common // {
+            pname = "convert-to-it";
+            version = commit;
+            nativeBuildInputs = common.nativeBuildInputs ++ [ pkgs.makeWrapper ];
+            buildPhase = prepare + ''
+              bun run build:assemble
+              tsc
+              IS_DESKTOP=true vite build
+              bun run cache:build
+              bun run desktop:main
+            '';
+            installPhase = ''
+              app=$out/share/convert-to-it
+              mkdir -p $app/dist-electron $app/src $out/bin
+              cp package.json $app/
+              cp -r dist $app/dist
+              cp dist-electron/main.cjs $app/dist-electron/
+              cp src/electron-preload.cjs $app/src/
+              makeWrapper ${pkgs.electron_45}/bin/electron $out/bin/convert-to-it --add-flags "$app"
+            '';
+            meta = {
+              description = "Truly universal browser-based file converter";
+              mainProgram = "convert-to-it";
+              platforms = lib.platforms.linux;
+            };
+          });
+        in {
+          default = desktop;
+          inherit desktop web;
         });
     };
 }
