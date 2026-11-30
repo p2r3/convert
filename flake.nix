@@ -1,18 +1,53 @@
 {
   description = "Convert to it! — dev shell and static site build";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    bun2nix = {
+      url = "github:nix-community/bun2nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
 
-  outputs = { self, nixpkgs }:
+  outputs = { self, nixpkgs, bun2nix }:
     let
-      # chromium isn't available on darwin, so neither is the cache:build step
-      systems = [ "x86_64-linux" "aarch64-linux" ];
+      systems = [ "x86_64-linux" ];
       forAllSystems = nixpkgs.lib.genAttrs systems;
+      lib = nixpkgs.lib;
+
+      packageJson = builtins.fromJSON (builtins.readFile ./package.json);
+      electronMajor = builtins.head (
+        builtins.match "[^0-9]*([0-9]+).*" packageJson.devDependencies.electron
+      );
+
+      src = lib.cleanSourceWith {
+        src = ./.;
+        filter = path: _:
+          !(builtins.elem (baseNameOf path) [
+            ".git"
+            "node_modules"
+            "dist"
+            "dist-electron"
+            "built"
+            ".cache"
+            "release"
+            "result"
+            "flake.nix"
+            "flake.lock"
+          ]);
+      };
     in {
       devShells = forAllSystems (system:
         let pkgs = nixpkgs.legacyPackages.${system}; in {
           default = pkgs.mkShell {
-            packages = [ pkgs.bun pkgs.nodejs pkgs.git pkgs.gnutar pkgs.chromium ];
+            packages = [
+              pkgs.bun
+              pkgs.nodejs
+              pkgs.git
+              pkgs.gnutar
+              pkgs.chromium
+              bun2nix.packages.${system}.default
+            ];
             env = {
               PUPPETEER_SKIP_DOWNLOAD = "1";
               PUPPETEER_EXECUTABLE_PATH = "${pkgs.chromium}/bin/chromium";
@@ -31,8 +66,32 @@
             type = "app";
             program = "${pkgs.writeShellScript "convert-to-it-serve" ''
               port=''${PORT:-8000}
-              echo "Serving on http://localhost:$port"
-              exec ${pkgs.python3}/bin/python3 -m http.server "$port" --bind 127.0.0.1 --directory ${self.packages.${system}.web}
+              exec ${pkgs.bun}/bin/bun ${pkgs.writeText "serve.ts" ''
+                import headers from "${./src/securityHeaders.cjs}";
+                import { normalize } from "node:path";
+
+                const root = "${self.packages.${system}.web}";
+                const port = Number(Bun.argv[2] || 8000);
+
+                Bun.serve({
+                  hostname: "127.0.0.1",
+                  port,
+                  async fetch(request) {
+                    try {
+                      let pathname = decodeURIComponent(new URL(request.url).pathname);
+                      if (pathname.endsWith("/")) pathname += "index.html";
+                      const path = normalize(root + pathname);
+                      if (!path.startsWith(root + "/")) return new Response("Forbidden", { status: 403 });
+                      const file = Bun.file(path);
+                      if (!(await file.exists())) return new Response("Not Found", { status: 404 });
+                      return new Response(file, { headers });
+                    } catch {
+                      return new Response("Bad Request", { status: 400 });
+                    }
+                  },
+                });
+                console.log(`Serving on http://localhost:''${port}`);
+              ''} "$port"
             ''}";
             meta.description = "Static site on http://localhost:$PORT (default 8000)";
           };
@@ -41,96 +100,51 @@
       packages = forAllSystems (system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
-          lib = pkgs.lib;
+          bun2nixPkg = bun2nix.packages.${system}.default;
 
-          # bunDeps contains platform-specific packages, so its hash is per system
-          # shortcut: fill in from the hash mismatch error on a new platform
-          bunDepsHash = {
-            x86_64-linux = "sha256-GYDTJIGaEsObrFY23wUo249BvDT4annTik9ZChc+/o4=";
-            aarch64-linux = lib.fakeHash;
-          };
-
-          src = lib.cleanSourceWith {
-            src = ./.;
-            filter = path: _:
-              !(builtins.elem (baseNameOf path) [
-                ".git"
-                "node_modules"
-                "dist"
-                "dist-electron"
-                "built"
-                ".cache"
-                "release"
-                "result"
-                "flake.nix"
-                "flake.lock"
-              ]);
-          };
-
-          # shortcut: refresh outputHash when bun.lock changes, the mismatch error prints the new hash
-          bunDeps = pkgs.stdenvNoCC.mkDerivation {
-            pname = "convert-bun-deps";
-            version = "0.0.0";
-            src = lib.fileset.toSource {
-              root = ./.;
-              fileset = lib.fileset.unions [
-                ./package.json
-                ./bun.lock
-                ./.npmrc
-                ./scripts
-              ];
-            };
+          # generated from recipe/ and prebuilt/ during evaluation, nothing to keep in sync
+          sourcesJson = pkgs.runCommand "convert-sources.json" {
             nativeBuildInputs = [ pkgs.bun ];
-            dontFixup = true;
-            env = {
-              PUPPETEER_SKIP_DOWNLOAD = "1";
-              ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
-            };
-            buildPhase = ''
-              export HOME=$TMPDIR
-              # no postinstall scripts: their /usr/bin/env shebangs don't exist in the sandbox, and the web build doesn't need them
-              bun install --frozen-lockfile --no-progress --ignore-scripts
-            '';
-            installPhase = ''
-              mkdir -p $out
-              cp -a node_modules $out/node_modules
-            '';
-            outputHashMode = "recursive";
-            outputHashAlgo = "sha256";
-            outputHash = bunDepsHash.${system};
-          };
+          } ''
+            export HOME=$TMPDIR
+            cp -r ${src} source
+            chmod -R u+w source
+            cd source
+            bun scripts/nix-sources.ts > $out
+          '';
+          sources = builtins.fromJSON (builtins.readFile sourcesJson);
 
-          # every tarball scripts/build would otherwise download, so the real build can stay offline
-          # shortcut: refresh outputHash when recipe/ or scripts/build changes, the mismatch error prints the new hash
-          vendor = pkgs.stdenvNoCC.mkDerivation {
-            pname = "convert-build-inputs";
-            version = "0.0.0";
-            inherit src;
-            nativeBuildInputs = [ pkgs.bun pkgs.git pkgs.gnutar ];
-            dontFixup = true;
-            buildPhase = ''
-              export HOME=$TMPDIR
-              cp -a ${bunDeps}/node_modules node_modules
-              bun run build:assemble --all
-            '';
-            installPhase = ''
-              mkdir -p $out
-              for dir in downloads prebuilts; do
-                if [ -d ".cache/convert-build/$dir" ]; then
-                  cp -a ".cache/convert-build/$dir" "$out/$dir"
-                fi
-              done
-            '';
-            outputHashMode = "recursive";
-            outputHashAlgo = "sha256";
-            outputHash = "sha256-taWBNF5AvF4lPPxwf9gPxfoJpQ52nU3NGj96//HpQvU=";
-          };
+          # bun2nix 2.1.2 rejects lockfileVersion 2, but the package layout is unchanged
+          bunNix = pkgs.runCommand "bun.nix" {
+            nativeBuildInputs = [ bun2nix.packages.${system}.bun2nix pkgs.gnused ];
+          } ''
+            ${pkgs.gnused}/bin/sed 's/"lockfileVersion": [0-9][0-9]*/"lockfileVersion": 1/' ${./bun.lock} > bun.lock
+            bun2nix -l bun.lock -o $out
+          '';
+
+          downloads = map (download: {
+            drv = pkgs.fetchurl { url = download.url; sha256 = download.sha256; };
+            hash = download.sha256;
+          }) sources.downloads;
+          prebuilts = map (prebuilt: {
+            drv = pkgs.fetchurl { url = prebuilt.url; sha256 = prebuilt.sha256; name = prebuilt.name; };
+            name = prebuilt.name;
+          }) sources.prebuilts;
+
+          seedCache = lib.concatStringsSep "\n" (
+            [ "mkdir -p .cache/convert-build/downloads .cache/convert-build/prebuilts" ]
+            ++ map (download: "ln -s ${download.drv} .cache/convert-build/downloads/${download.hash}") downloads
+            ++ map (prebuilt: "ln -s ${prebuilt.drv} .cache/convert-build/prebuilts/${prebuilt.name}") prebuilts
+          );
 
           commit = self.shortRev or self.dirtyShortRev or "unknown";
 
           common = {
             inherit src;
-            nativeBuildInputs = [ pkgs.bun pkgs.git pkgs.gnutar pkgs.nodejs ];
+            nativeBuildInputs = [ pkgs.bun pkgs.git pkgs.gnutar bun2nixPkg.hook ];
+            bunDeps = bun2nixPkg.fetchBunDeps { bunNix = bunNix; };
+            bunInstallFlags = [ "--frozen-lockfile" "--linker=hoisted" ];
+            dontRunLifecycleScripts = true;
             env = {
               PUPPETEER_SKIP_DOWNLOAD = "1";
               PUPPETEER_EXECUTABLE_PATH = "${pkgs.chromium}/bin/chromium";
@@ -140,13 +154,8 @@
 
           prepare = ''
             export HOME=$TMPDIR
-            cp -a ${bunDeps}/node_modules node_modules
-            chmod -R u+w node_modules
-            patchShebangs node_modules
+            ${seedCache}
             export PATH=$PWD/node_modules/.bin:$PATH
-            mkdir -p .cache/convert-build
-            cp -a ${vendor}/. .cache/convert-build/
-            chmod -R u+w .cache/convert-build
           '';
 
           web = pkgs.stdenvNoCC.mkDerivation (common // {
@@ -162,7 +171,7 @@
             '';
             meta = {
               description = "Truly universal browser-based file converter";
-              platforms = lib.platforms.linux;
+              platforms = [ "x86_64-linux" ];
             };
           });
 
@@ -171,11 +180,7 @@
             version = commit;
             nativeBuildInputs = common.nativeBuildInputs ++ [ pkgs.makeWrapper ];
             buildPhase = prepare + ''
-              bun run build:assemble
-              tsc
-              IS_DESKTOP=true vite build
-              bun run cache:build
-              bun run desktop:main
+              bun run desktop:build
             '';
             installPhase = ''
               app=$out/share/convert-to-it
@@ -184,12 +189,12 @@
               cp -r dist $app/dist
               cp dist-electron/main.cjs $app/dist-electron/
               cp src/electron-preload.cjs $app/src/
-              makeWrapper ${pkgs.electron_45}/bin/electron $out/bin/convert-to-it --add-flags "$app"
+              makeWrapper ${pkgs."electron_${electronMajor}"}/bin/electron $out/bin/convert-to-it --add-flags "$app"
             '';
             meta = {
               description = "Truly universal browser-based file converter";
               mainProgram = "convert-to-it";
-              platforms = lib.platforms.linux;
+              platforms = [ "x86_64-linux" ];
             };
           });
         in {
