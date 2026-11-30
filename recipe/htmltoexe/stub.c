@@ -6,6 +6,41 @@
 
 #define MAGIC "CONVERT"
 
+#define SHOW_TIMEOUT_MS 10000
+
+static HWND window;
+
+static void show_window(void) {
+  if (IsWindowVisible(window)) return;
+  ShowWindow(window, SW_SHOW);
+  SetForegroundWindow(window);
+}
+
+static void CALLBACK on_show_timeout(HWND hwnd, UINT msg, UINT_PTR id, DWORD time) {
+  (void)hwnd;
+  (void)msg;
+  (void)time;
+  KillTimer(NULL, id);
+  show_window();
+}
+
+static void on_ready(const char *id, const char *req, void *arg) {
+  webview_t w = (webview_t)arg;
+  char title[1024];
+  size_t j = 0;
+  const char *s = strchr(req, '"');
+  if (s) {
+    for (s++; *s && *s != '"' && j + 1 < sizeof(title); s++) {
+      if (*s == '\\' && s[1]) s++;
+      title[j++] = *s;
+    }
+  }
+  title[j] = '\0';
+  if (j) webview_set_title(w, title);
+  show_window();
+  webview_return(w, id, 0, "");
+}
+
 static void build_file_uri(const char *path, char *uri, size_t uri_cap) {
   char escaped[MAX_PATH * 3];
   size_t j = 0;
@@ -124,8 +159,14 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmdLine, int nCmdSh
     return 1;
   }
 
+  window = (HWND)webview_get_window(w);
   webview_set_title(w, "HTML app");
   webview_set_size(w, 1024, 768, WEBVIEW_HINT_NONE);
+  webview_bind(w, "__htmltoexeReady", on_ready, w);
+  webview_init(w, "document.addEventListener('DOMContentLoaded', function () {"
+                  "  window.__htmltoexeReady(document.title);"
+                  "});");
+  SetTimer(NULL, 0, SHOW_TIMEOUT_MS, on_show_timeout);
   webview_navigate(w, uri);
   webview_run(w);
   webview_destroy(w);

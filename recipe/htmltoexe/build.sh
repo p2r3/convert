@@ -13,7 +13,6 @@ mkdir -p "$WV2_EXTRACT" "$TMP_DIR/compat"
 unzip -q "$NUPKG_PATH" -d "$WV2_EXTRACT"
 WEBVIEW2_INC="$WV2_EXTRACT/build/native/include"
 
-# WebView2.h includes "EventToken.h", mingw ships it as eventtoken.h (case matters on linux)
 echo '#include <eventtoken.h>' > "$TMP_DIR/compat/EventToken.h"
 
 x86_64-w64-mingw32-clang \

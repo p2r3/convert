@@ -1,0 +1,17 @@
+diff --git a/core/include/webview/webview.h b/core/include/webview/webview.h
+index e14eb5b..bd0a28b 100644
+--- a/core/include/webview/webview.h
++++ b/core/include/webview/webview.h
+@@ -3988,12 +3988,6 @@ public:
+       throw exception{WEBVIEW_ERROR_INVALID_STATE, "Message window is null"};
+     }
+ 
+-    if (m_owns_window) {
+-      ShowWindow(m_window, SW_SHOW);
+-      UpdateWindow(m_window);
+-      SetFocus(m_window);
+-    }
+-
+     auto cb =
+         std::bind(&win32_edge_engine::on_message, this, std::placeholders::_1);
+ 
