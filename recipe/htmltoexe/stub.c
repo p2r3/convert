@@ -124,7 +124,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmdLine, int nCmdSh
     return 1;
   }
 
-  webview_set_title(w, "Convert App");
+  webview_set_title(w, "HTML app");
   webview_set_size(w, 1024, 768, WEBVIEW_HINT_NONE);
   webview_navigate(w, uri);
   webview_run(w);
