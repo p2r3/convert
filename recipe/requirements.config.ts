@@ -147,4 +147,10 @@ export default [
     prebuild: "build.sh",
     toolchains: ["emscripten", "ninja"],
   },
+  {
+    name: "gopherjs",
+    url: "https://github.com/gopherjs/gopherjs.github.io/archive/786626a4e9f09ecc535c52f33c066bb6aec3a687.tar.gz",
+    hash: ["sha256", "e014047823617bf88b05161141e66d068accadd49d58ba2d91ed80c50152ec3c"],
+    assemble: "assemble.ts",
+  },
 ] satisfies RequirementsConfig;

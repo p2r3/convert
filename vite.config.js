@@ -67,6 +67,14 @@ export default defineConfig({
           src: "built/typst-assets/files/fonts/*",
           dest: "external/typst/",
         },
+        {
+          src: "built/gopherjs/compile.js",
+          dest: "external/gopherjs",
+        },
+        {
+          src: "built/gopherjs/pkg",
+          dest: "external/gopherjs",
+        },
       ],
     }),
     preact({
