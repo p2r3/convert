@@ -1,7 +1,6 @@
 import type { FileData, FileFormat, FormatHandler } from "../FormatHandler.ts";
 import Formats from "src/Formats.ts";
 import { changeExt, decode, encode } from "src/common/index.ts";
-import devCompilerUrl from "built/gopherjs/compile.js?url";
 
 type CompileResponse = {
   type: "compiled";
@@ -11,8 +10,8 @@ type CompileResponse = {
   };
 };
 
-class goTojsHandler implements FormatHandler {
-  public readonly name = "goTojs";
+class gopherJsHandler implements FormatHandler {
+  public readonly name = "gopherJs";
   public supportedFormats = [Formats.GO.builder("go").from(), Formats.JS.builder("js").to()];
   public ready = false;
 
@@ -20,11 +19,7 @@ class goTojsHandler implements FormatHandler {
   #queue = Promise.resolve();
 
   async init() {
-    const compilerUrl = import.meta.env.DEV
-      ? devCompilerUrl
-      : new URL("external/gopherjs/compile.js", globalThis.baseUrl).href;
-
-    this.#worker = new Worker(compilerUrl);
+    this.#worker = new Worker(new URL("external/gopherjs/compile.js", globalThis.baseUrl));
     this.ready = true;
   }
 
@@ -100,4 +95,4 @@ class goTojsHandler implements FormatHandler {
   }
 }
 
-export default goTojsHandler;
+export default gopherJsHandler;
