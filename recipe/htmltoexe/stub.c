@@ -41,37 +41,25 @@ static void on_ready(const char *id, const char *req, void *arg) {
   webview_return(w, id, 0, "");
 }
 
-static void build_file_uri(const char *path, char *uri, size_t uri_cap) {
-  char escaped[MAX_PATH * 3];
-  size_t j = 0;
+static void build_file_uri(const wchar_t *path, char *uri, size_t uri_cap) {
+  char utf8[MAX_PATH * 4];
+  if (WideCharToMultiByte(CP_UTF8, 0, path, -1, utf8, sizeof(utf8), NULL, NULL) == 0) {
+    uri[0] = '\0';
+    return;
+  }
 
-  for (size_t i = 0; path[i] != '\0' && j + 4 < sizeof(escaped); i++) {
-    char c = path[i];
-    if (c == '\\') {
-      escaped[j++] = '/';
-    } else if (c == ' ') {
-      escaped[j++] = '%';
-      escaped[j++] = '2';
-      escaped[j++] = '0';
-    } else if (c == '#') {
-      escaped[j++] = '%';
-      escaped[j++] = '2';
-      escaped[j++] = '3';
-    } else if (c == '?') {
-      escaped[j++] = '%';
-      escaped[j++] = '3';
-      escaped[j++] = 'F';
+  size_t j = (size_t)snprintf(uri, uri_cap, "file:///");
+  for (const unsigned char *c = (const unsigned char *)utf8; *c && j + 4 < uri_cap; c++) {
+    if (*c == '\\') {
+      uri[j++] = '/';
+    } else if ((*c >= 'A' && *c <= 'Z') || (*c >= 'a' && *c <= 'z') || (*c >= '0' && *c <= '9') ||
+               strchr("-._~/:", *c)) {
+      uri[j++] = (char)*c;
     } else {
-      escaped[j++] = c;
+      j += (size_t)snprintf(uri + j, uri_cap - j, "%%%02X", *c);
     }
   }
-  escaped[j] = '\0';
-
-  if (escaped[0] == '/') {
-    snprintf(uri, uri_cap, "file://%s", escaped);
-  } else {
-    snprintf(uri, uri_cap, "file:///%s", escaped);
-  }
+  uri[j] = '\0';
 }
 
 int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmdLine, int nCmdShow) {
@@ -80,12 +68,12 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmdLine, int nCmdSh
   (void)lpCmdLine;
   (void)nCmdShow;
 
-  char exe[MAX_PATH];
-  if (GetModuleFileNameA(NULL, exe, MAX_PATH) == 0) {
+  wchar_t exe[MAX_PATH];
+  if (GetModuleFileNameW(NULL, exe, MAX_PATH) == 0) {
     return 1;
   }
 
-  FILE *f = fopen(exe, "rb");
+  FILE *f = _wfopen(exe, L"rb");
   if (!f) {
     fprintf(stderr, "htmltoexe: failed to open executable\n");
     return 1;
@@ -132,16 +120,16 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmdLine, int nCmdSh
   html[size] = '\0';
   fclose(f);
 
-  char temp_dir[MAX_PATH];
-  char html_path[MAX_PATH];
-  if (GetTempPathA(MAX_PATH, temp_dir) == 0) {
+  wchar_t temp_dir[MAX_PATH];
+  wchar_t html_path[MAX_PATH];
+  if (GetTempPathW(MAX_PATH, temp_dir) == 0) {
     free(html);
     return 1;
   }
-  snprintf(html_path, sizeof(html_path), "%shtmltoexe-%lu.html",
-           temp_dir, GetCurrentProcessId());
+  _snwprintf(html_path, MAX_PATH, L"%lshtmltoexe-%lu.html", temp_dir, GetCurrentProcessId());
+  html_path[MAX_PATH - 1] = L'\0';
 
-  FILE *out = fopen(html_path, "wb");
+  FILE *out = _wfopen(html_path, L"wb");
   if (!out) {
     free(html);
     return 1;
@@ -150,12 +138,12 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmdLine, int nCmdSh
   fclose(out);
   free(html);
 
-  char uri[MAX_PATH * 3 + 16];
+  char uri[MAX_PATH * 12 + 16];
   build_file_uri(html_path, uri, sizeof(uri));
 
   webview_t w = webview_create(1, NULL); // first param enable devtools
   if (!w) {
-    DeleteFileA(html_path);
+    DeleteFileW(html_path);
     return 1;
   }
 
@@ -171,6 +159,6 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmdLine, int nCmdSh
   webview_run(w);
   webview_destroy(w);
 
-  DeleteFileA(html_path);
+  DeleteFileW(html_path);
   return 0;
 }
