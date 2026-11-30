@@ -98,7 +98,6 @@ const HANDLERS = {
   azw3: {},
   wavebreak: {},
   gdlvl: {},
-  pbf: {},
   imageToIcs: {},
   gopherJs: {},
 } as const;
