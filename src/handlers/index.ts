@@ -47,6 +47,7 @@ const HANDLERS = {
   flo: {},
   cgbiToPng: {},
   batToExe: {},
+  htmlToExe: {},
   turbowarp: {},
   textEncoding: {},
   libopenmpt: {},
