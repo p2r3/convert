@@ -31,7 +31,7 @@ There are thousands of file formats out there. It can take hours to add support 
 When suggesting a file format, you must _at minimum_:
 
 - Make sure that there isn't already an issue about the same thing, and that we don't already support the format.
-- Explain what you expect the conversion to be like (what medium is it converting to/from). It's important to note here that simply parsing the underlying data is _not sufficient_. Imagine if we only treated SVG images as raw XML data and didn't support converting them to raster images - that would defeat the point. In other words, try to avoid crude ["waterfalls"](docs/design/WATERFALLS.md).
+- Explain what you expect the conversion to be like (what medium is it converting to/from). It's important to note here that simply parsing the underlying data is _not sufficient_. Imagine if we only treated SVG images as raw XML data and didn't support converting them to raster images - that would defeat the point. In other words, try to avoid crude ["waterfalls"](docs/WATERFALLS.md).
 - Provide links to existing browser-based solutions if possible, or at the very least a reference for implementing the format, and make sure the license is compatible with GPL-2.0-or-later.
 
 If this seems like a lot, please remember - a developer will have to do 100x more work to actually implement the format. Doing a bit of research not only saves them precious time, it also weeds out "unserious" proposals that would only bloat our to-do list.
@@ -83,69 +83,11 @@ Run `bun run build` and then `bun run cache:build`. Then serve the `dist/` folde
 
 ## Contributing
 
-The best way to contribute is by adding support for new file formats (duh). If you don't have a format to add but are eager to help, take a look at our issues. There are plenty of suggestions there.
+The best way to contribute is by adding support for new file formats (duh). If you don't have a format to add but are eager to help, take a look at our issues. There are plenty of suggestions there. If you wanna start implementing, see [docs/HANDLERS.md](docs/HANDLERS.md).
 
-Here's how adding a format works works:
+The bulk of the non-handler or UI code is mostly managed by me and big changes to the architecture are unlikely to be accepted without discussing it first in discord/issues.
 
-### Creating a handler
-
-Each "tool" used for conversion has to be normalized to a standard form - effectively a "wrapper" that abstracts away the internal processes. These wrappers are available in [src/handlers](src/handlers/).
-
-Below is a super barebones handler that does absolutely nothing. You can use this as a starting point for adding a new format:
-
-```ts
-// file: dummy.ts
-
-import type { FileData, FileFormat, FormatHandler } from "../FormatHandler.ts";
-import Formats from "src/Formats.ts";
-
-class dummyHandler implements FormatHandler {
-  public readonly name = "dummy";
-  public supportedFormats = [
-    Formats.PNG.builder("png").lossless().fromTo(),
-    // modifiers go before the direction
-    Formats.GIF.builder("gif").to(),
-    // add custom formats to Formats.ts
-  ];
-  public ready = false;
-
-  async init() {
-    this.ready = true;
-  }
-
-  async doConvert(
-    inputFiles: FileData[],
-    inputFormat: FileFormat,
-    outputFormat: FileFormat,
-  ): Promise<FileData[]> {
-    const outputFiles: FileData[] = [];
-    return outputFiles;
-  }
-}
-
-export default dummyHandler;
-```
-
-After that, make sure to add `dummy: {}` into the HANDLERS object in [src/handlers/index.ts](src/handlers/index.ts) so it can be used in conversions.
-
-For more details on how all of these components work, refer to the doc comments in [src/FormatHandler.ts](src/FormatHandler.ts). You can also take a look at existing handlers to get a more practical example.
-
-There are a few additional things that I want to point out in particular:
-
-- Pay attention to the naming system. If your tool is called `dummy`, then the class should be called `dummyHandler`, and the file should be called `dummy.ts`.
-- The handler is responsible for setting the output file's name. This is done to allow for flexibility in rare cases where the _full_ file name matters. Of course, in most cases, you'll only have to swap the file extension.
-- When handling MIME types, run them through [normalizeMimeType](src/normalizeMimeType.ts) first. One file can have multiple valid MIME types, which isn't great when you're trying to match them algorithmically.
-- Your handler may run in a web worker, so make sure that you do not use any incompatible Web APIs. `HTMLCanvasElement` -> `OffscreenCanvas` (`toBlob()` -> `convertToBlob()`), `new Image()` -> `createImageBitmap()`, avoid web audio and DOM APIs where possible. `offload` is last resort.
-- When implementing/suggesting a new file format, please treat the file as the media that it represents, not the data that it contains. For example, if you were making an SVG handler, you should treat the file as an _image_, not as XML. In other words, avoid ["waterfalls"](docs/design/WATERFALLS.md), as they're not semantically meaningful.
-
-### Testing
-
-This project currently uses two levels of tests:
-
-- Broad project-level tests live directly in `test/` (for example graph traversal and end-to-end conversion smoke tests).
-- Optional handler-specific unit tests live in `test/handlers/`, using the file name pattern `<handlerName>.test.ts`. These are a good fit for handlers with meaningful parsing, serialization, or file-naming logic that is hard to exercise reliably through traversal alone.
-
-Not every handler needs a dedicated unit test, but handlers with non-trivial custom internal logic may benefit from having one.
+[Join our server!](https://p2r3.com/discord)
 
 ### Adding dependencies
 

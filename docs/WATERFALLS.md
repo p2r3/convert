@@ -1,8 +1,8 @@
 # Waterfalls
 
-A lot of times when creating handlers, there is an urge to avoid actually doing the hard work of converting between formats and instead create a handler that is not meaningful and does not actually convert the data, instead opting to go for its internal representation. I call these **waterfalls**: conversions that do not end up actually producing anything meaningful, being just a repackaging of the internal representation.
+Waterfall conversions happen when the internal implementation or format details leak into the output through the conversion. What this means is that the output file needs too much special consideration when reading or parsing it to get the actual meaning of the original file before the conversion. The general example is converting svg -> xml by doing nothing - while you end up with a valid xml file and no contents are lost, you need special parsing to get the image out of the xml.
 
-The general question to ask yourself is: "Does this conversion keep the overall meaning of the file, even if we only interpret it as the output format?". Importantly, we need to consider the output in isolation from the input.
+The general question to ask yourself is: "Does this conversion keep the overall meaning of the file, even if we don't know anything about the input format or the handler, only interpreting it as the output format?". Importantly, we need to consider the output in isolation from the input.
 
 ## Catching them
 
