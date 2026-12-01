@@ -12,7 +12,7 @@ export interface FileLike {
 
 /** How well a format matched, best first. */
 export type FormatMatch = "exact" | "extension" | "mime" | "loose";
-const MATCH_ORDER: FormatMatch[] = ["exact", "extension", "mime", "loose"];
+export const MATCH_ORDER: FormatMatch[] = ["exact", "extension", "mime", "loose"];
 
 /** These containers are often mislabeled as each other. */
 const MIME_ALIASES: string[][] = [["video/mp4", "video/quicktime"]];

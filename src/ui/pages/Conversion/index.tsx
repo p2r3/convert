@@ -123,7 +123,10 @@ export default function Conversion() {
     [fromMatches, allOptions],
   );
 
-  const matchingFromSet = useMemo(() => new Set(matchingFrom.keys()), [matchingFrom]);
+  const fromMatchQuality = useMemo(
+    () => new Map(fromMatches.map(({ format, match }) => [format, match])),
+    [fromMatches],
+  );
 
   const autoSelectOption = useMemo<ConversionOption | null>(() => {
     if (!fromMatches.length) return null;
@@ -352,7 +355,7 @@ export default function Conversion() {
           <FormatExplorer
             searchScopeRef={actionBarRef}
             conversionOptions={allOptions}
-            matchingFrom={matchingFromSet}
+            matchingFrom={fromMatchQuality}
             onBack={handleBack}
             onAdvance={(option) => {
               if (step === "select-from") {

@@ -28,6 +28,7 @@ import { popupOpen } from "src/ui/PopupStore";
 import type { RefObject } from "preact";
 import { formatIdentifier, type FileFormat } from "src/FormatHandler";
 import type { ConversionOption, ConversionOptionsMap } from "src/main";
+import { MATCH_ORDER, type FormatMatch } from "src/detectFormat";
 import { Mode, ModeEnum } from "src/ui/ModeStore";
 import FromTo from "src/ui/components/Conversion/FromTo";
 import {
@@ -45,7 +46,7 @@ import {
 
 interface FormatExplorerProps {
   conversionOptions: ConversionOptionsMap;
-  matchingFrom?: Set<FileFormat>;
+  matchingFrom?: ReadonlyMap<FileFormat, FormatMatch>;
   onAdvance?: (format: ConversionOption) => void;
   onBack?: () => void;
   onSelect?: (format: ConversionOption | null) => void;
@@ -114,7 +115,7 @@ const CATEGORY_CHIP_LIST = Object.entries(CATEGORY_CHIPS).flatMap(([id, chip]) =
 
 function generateSearchIndex(
   optionsMap: ConversionOptionsMap,
-  matchingFrom: Set<FileFormat> | undefined,
+  matchingFrom: ReadonlyMap<FileFormat, FormatMatch> | undefined,
   showAll: boolean,
   advancedMode: boolean,
   direction: "from" | "to",
@@ -155,10 +156,11 @@ function generateSearchIndex(
   );
 
   if (direction === "from" && matchingFrom) {
-    return new Map([
-      ...[...index].filter(([, [format]]) => matchingFrom.has(format)),
-      ...[...index].filter(([, [format]]) => !matchingFrom.has(format)),
-    ]);
+    const tier = (format: FileFormat) => {
+      const match = matchingFrom.get(format);
+      return match ? MATCH_ORDER.indexOf(match) : MATCH_ORDER.length;
+    };
+    return new Map([...index].toSorted(([, [a]], [, [b]]) => tier(a) - tier(b)));
   } else {
     return index;
   }
