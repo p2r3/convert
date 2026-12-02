@@ -144,6 +144,19 @@
     flex-shrink: 0;
   }
 
+  .loading-conversion-info > .loading-arrow-fill {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #000;
+    clip-path: inset(0 calc(100% - var(--progress, 0%)) 0 0);
+    transition: clip-path 0.2s ease-out;
+    z-index: 2;
+    pointer-events: none;
+  }
+
   .loading-detail {
     font-size: 0.85rem;
     color: var(--text-muted);

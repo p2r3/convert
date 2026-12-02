@@ -191,6 +191,9 @@ export default function LoadingScreen({
             </div>
           )}
           <ArrowRight size={24} className="loading-arrow" aria-hidden="true" />
+          <div className="loading-arrow-fill" aria-hidden="true">
+            <ArrowRight size={24} />
+          </div>
           {to && (
             <div className="loading-format-pill" aria-hidden="true">
               <FileIcon
