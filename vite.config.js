@@ -7,7 +7,7 @@ import securityHeaders from "./src/securityHeaders.cjs";
 
 const excludedHandlers =
   process.env.IS_DESKTOP === "true" || !existsSync(new URL("./built/clang", import.meta.url))
-    ? ["clang"]
+    ? ["clang", "rust"]
     : [];
 const excludedHandlerFiles = excludedHandlers.map((name) =>
   normalizePath(fileURLToPath(new URL(`./src/handlers/${name}.ts`, import.meta.url))),
