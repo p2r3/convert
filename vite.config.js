@@ -5,12 +5,20 @@ import { fileURLToPath } from "node:url";
 import { existsSync } from "node:fs";
 import securityHeaders from "./src/securityHeaders.cjs";
 
-const excludedHandlers =
-  process.env.IS_DESKTOP === "true" || !existsSync(new URL("./built/clang", import.meta.url))
-    ? ["clang"]
-    : [];
+// optional requirement -> handlers that need it
+const optionalHandlers = {
+  clang: ["clang"],
+};
+
+const excludedHandlers = Object.entries(optionalHandlers)
+  .filter(
+    ([name]) =>
+      process.env.IS_DESKTOP === "true" || !existsSync(new URL(`./built/${name}`, import.meta.url)),
+  )
+  .flatMap(([, handlers]) => handlers);
+const handlersDir = new URL("./src/handlers/", import.meta.url);
 const excludedHandlerFiles = excludedHandlers.map((name) =>
-  normalizePath(fileURLToPath(new URL(`./src/handlers/${name}.ts`, import.meta.url))),
+  normalizePath(fileURLToPath(new URL(name + ".ts", handlersDir))),
 );
 
 const excludeHandlers = {
