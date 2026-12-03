@@ -100,6 +100,7 @@ const HANDLERS = {
   gdlvl: {},
   imageToIcs: {},
   gopherJs: {},
+  rust:{},
 } as const;
 
 // handlers can only be named things listed above

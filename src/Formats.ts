@@ -150,7 +150,7 @@ const Formats = {
   CPP: new FormatDefinition("C++ Source File", "cpp", "cpp", "text/x-c++src", Category.CODE),
   CSHARP: new FormatDefinition("C# Source File", "cs", "cs", "text/csharp", Category.CODE),
   GO: new FormatDefinition("Go Source File", "go", "go", "text/x-go", Category.CODE),
-  RUST: new FormatDefinition("Rust Source File", "rs", "rs", "text/rust", Category.CODE),
+  RUST: new FormatDefinition("Rust Source File", "rs", "rs", "text/x-rust", Category.CODE),
   ASM: new FormatDefinition("Assembly Source File", "asm", "s", "text/x-asm", Category.CODE),
   // code - assembly per target, linux and windows differ in object format and calling convention
   ASM_WASM: new FormatDefinition("WebAssembly Assembly Source File", "asm-wasm", "s", "text/x-asm", Category.CODE),
