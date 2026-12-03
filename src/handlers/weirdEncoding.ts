@@ -30,5 +30,18 @@ function toUTF1(str: string, bomify: boolean = false) {
     case 5: const w = char.codePointAt(0)-0x38E2E; buf[off++] = 0xFc+f190(w/190/190/190); buf[off++] = rem(f190(w/190/190)%190); buf[off++] = rem(f190(w/190)%190); buf[off++] = rem(f190(w)%190); buf[off++] = rem(w%190);
   }
   return buf;
-} 
-export function {toUTF1}
+}
+function fromUTF1(bytes: Uint8Array) {
+  let run = 0;
+  let res = "";
+  let cur = 0;
+  for (const byte of bytes) {if (run) {
+    if (byte & 0x7F < 0x20 || [0x20,0x7F].includes(byte)) throw new RangeError("input UTF-1 bytestring is (probably) malformed.");
+    do {} while (0) // phold
+  } else switch (true) {
+    case x <= 0xA0: res += String.fromCharCode(x); break
+    case x == 0xA0: cur = 0; run = 1; break
+    // ... more cases tba
+  }}
+}
+export function {toUTF1} // fun fact, the 1 is from when it was by bytes instead of bits. another example of which would be UCS-2, the precursor to UTF-16.
