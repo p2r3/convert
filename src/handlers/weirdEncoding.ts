@@ -2,7 +2,6 @@ import Formats from "src/Formats.ts";
 import type { FormatHandler, FileData, FileFormat } from "../FormatHandler.ts";
 import { decode, encode } from "src/common/index.ts";
 
-function group(str: string) {if (str.length-1) return; else}
 function leninU1(str: string, f : 0|1 = 1): number {
   let i = 0;
   for (const char of [...str].map(x=>x.codePointAt(0))) {
@@ -31,4 +30,5 @@ function toUTF1(str: string, bomify: boolean = false) {
     case 5: const w = char.codePointAt(0)-0x38E2E; buf[off++] = 0xFc+f190(w/190/190/190); buf[off++] = rem(f190(w/190/190)%190); buf[off++] = rem(f190(w/190)%190); buf[off++] = rem(f190(w)%190); buf[off++] = rem(w%190);
   }
   return buf;
-}
+} 
+export function {toUTF1}
