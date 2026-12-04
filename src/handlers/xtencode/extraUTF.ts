@@ -52,3 +52,32 @@ function fromUTF1(bytes: Uint8Array) {
   }} return res;
 }
 export function {toUTF1, fromUTF1} // fun fact, the 1 is from when it was by bytes instead of bits. another example of which would be UCS-2, the precursor to UTF-16.
+export function {toUTF7, fromUTF7}
+
+function U7encode(binp: bigint) {
+  if (binp < 0) return ""; // sentinel
+  const qui = Math.ceil(Math.log2(Number(binp))); if (!qui.isFinite) return "+A-"; // qui & when binp === 0n
+  let numeri = binp<<(6n-BigInt(qui)%6n);
+  const Ui6A = []; while (numeri) Ui6A.unshift(Number(numeri % 64n)) && (numeri>>=6n);
+  const b64a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+  return "+"+Ui6A.reduce((a,i) => a+b64a[i],"")+"-";
+}
+
+function toUTF7(str: string, withbom: boolean|Record<string,boolean> = false, {useO=false,xwb=false,asBytes=false}: Record<string,boolean>) {
+  // first: a few notes.
+  // because utf-7 is very stringable, the input and output for both ends are always (string) => string
+  // any use of .getCharCode() instead of .getCodePoint() is intentional, because UTF-7 can only directly encode charcodes.
+  const direct = /[A-Za-z0-9'(),-.\/:?]/
+  const optional = /[!-&*;<=>@[]^_`{|}]/
+  if (typeof withbom === "object") var {xwb:withbom,useO,asBytes} = withbom;
+  let str7 = ""
+  if (withbom) str7 += U7encode(65279n)
+  let abc = -1n
+  for (const char of str) {
+    if (direct.test(char) || (useO && optional.test(char))) {str7 += U7encode(abc)+char; abc = -1n; continue;}
+    else {
+      if (abc < 0) abc = 0n;
+      for (;;) {} // in-progress
+    }
+  }
+}
