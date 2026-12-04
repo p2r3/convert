@@ -1,5 +1,5 @@
 import Formats from "src/Formats.ts";
-import type { FormatHandler, FileData, FileFormat } from "../FormatHandler.ts";
+import type { FormatHandler, FileData, FileFormat } from "src/FormatHandler.ts";
 import { decode, encode } from "src/common/index.ts";
 
 function leninU1(str: string, f : 0|1 = 1): number {
