@@ -1,5 +1,6 @@
 import Formats from "src/Formats.ts";
 import type { FormatHandler, FileData, FileFormat } from "src/FormatHandler.ts";
+import type { ConvertContext } from "src/ui/ProgressStore.ts";
 import { decode, encode } from "src/common/index.ts";
 
 function leninU1(str: string, f : 0|1 = 1): number {
@@ -21,7 +22,7 @@ function toUTF1(str: string, bomify: boolean = false) {
     off += 3
   }
   const rem = (r) => r<94 ? 0x21+r : 0xA0+r
-  const f190 = (a) => a/190 ^0
+  const f190 : (number)=>number = (a) => a/190 ^0
   for (const char of str) switch (leninU1(char,0)) {
     case 1: buf[off++] = char.charCodeAt(0); break // cca is safe for cases 1 and 2
     case 2: buf[off++] = 0xA0; buf[off++] = char.charCodeAt(0); break
@@ -35,16 +36,18 @@ function fromUTF1(bytes: Uint8Array) {
   let run = 0;
   let res = "";
   let cur = 0;
+  const idx = (c) => c&0x80 ? c-0xA0 : c-0x21
   for (const byte of bytes) {if (run) {
     if ((byte & 0x7F) < 0x20 || !(byte - 0x20 && byte - 0x7F)) throw new RangeError("input UTF-1 bytestring is (probably) malformed.");
-    do {} while (0) // phold
+    if (!(byte - 1 || byte & 0x80)) console.warn(`overlong encoding of &#${byte}; detected. if i could log this more visibly i would.`);
+    cur += Math.pow(190,--run)*idx(byte)
     if (!run) {res += String.fromCodePoint(cur); cur = 0}
   } else switch (true) {
     case x <= 0xA0: res += String.fromCharCode(x); break
-    case x == 0xA0: cur = 0; run = 1; break
     case x <= 0xF5: cur = 190*(x-0xA0); run = 1; break
     case x <= 0xFB: cur = 190*190*(x-0xF5); run = 2; break
     case x <= 0xFF: cur = 190*190*190*(x-0xFB); run = 3; break
-  }}
+    default: cur = 190*190*190*190*(x-0xFF) && (() => {throw new InternalError("something is terribly wrong.")})()
+  }} return res;
 }
-export function {toUTF1} // fun fact, the 1 is from when it was by bytes instead of bits. another example of which would be UCS-2, the precursor to UTF-16.
+export function {toUTF1, fromUTF1} // fun fact, the 1 is from when it was by bytes instead of bits. another example of which would be UCS-2, the precursor to UTF-16.
