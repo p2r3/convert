@@ -1,7 +1,5 @@
-/* import Formats from "src/Formats.ts";
-import type { FormatHandler, FileData, FileFormat } from "src/FormatHandler.ts";
+// import Formats from "src/Formats.ts";
 import type { ConvertContext } from "src/ui/ProgressStore.ts";
-import { decode, encode } from "src/common/index.ts"; */
 
 function leninU1(str: string): number {
   let i = 0;
@@ -35,13 +33,13 @@ function toUTF1(str: string, bomify: boolean = false) {
         break; // cca is safe for at least this case
       case 2:
         w = ward(char, -0x100);
-        if (char.charCodeAt(0) <= 0o177) {
-          buf[off++] = 0xa0;
-          buf[off++] = char.charCodeAt(0);
+        // eslint-disable no-unused-expressions
+        if (w < 0) {
+          (buf[off++] = 0xa0 + f190(w)) && (buf[off++] = w+0x100); // oxfmt-ignore
         } else {
-          buf[off++] = 0xa1 + f190(w);
-          buf[off++] = rem(w % 190);
+          (buf[off++] = 0xa1 + f190(w)) && (buf[off++] = rem(w % 190)); // oxfmt-ignore
         }
+        // eslint-enable no-unused-expressions
         break;
       case 3:
         w = ward(char, 0x4016);
@@ -51,15 +49,12 @@ function toUTF1(str: string, bomify: boolean = false) {
         break;
       case 5:
         w = ward(char, 0x38e2e);
-        buf[off++] = 0xfc + f190(w / 190 / 190 / 190);
-        buf[off++] = rem(f190(w / 190 / 190) % 190);
-        buf[off++] = rem(f190(w / 190) % 190);
-        buf[off++] = rem(f190(w) % 190);
-        buf[off++] = rem(w % 190);
+        buf[off++] = 0xfc + f190(w / 190 / 190 / 190); buf[off++] = rem(f190(w / 190 / 190) % 190); // oxfmt-ignore
+        buf[off++] = rem(f190(w / 190) % 190); buf[off++] = rem(f190(w) % 190); buf[off++] = rem(w % 190); // oxfmt-ignore
     }
   return buf;
 }
-function fromUTF1(bytes: Uint8Array) {
+function fromUTF1(bytes: Uint8Array, ctx?: ConvertContext) {
   let run = 0;
   let res = "";
   let cur = 0;
@@ -69,38 +64,22 @@ function fromUTF1(bytes: Uint8Array) {
     if (run) {
       if ((byte & 0x7f) < 0x20 || !(byte - 0x20 && byte - 0x7f))
         throw new RangeError("input UTF-1 bytestring is (probably) malformed.");
-      if (!(byte - 1 || byte & 0x80))
-        console.warn(
-          `overlong encoding of &#${byte}; detected. if i could log this more visibly i would.`,
-        );
+      if (!(byte - 1 || byte & 0x80)) ctx?.log(`overlong encoding of &#${byte}; detected.`, "warn");
       cur += Math.pow(190, --run) * idx(byte);
-      if (!run) {
-        res += String.fromCodePoint(cur);
-        cur = 0;
-      }
+      if (!run) {res += String.fromCodePoint(cur); cur = 0;} // oxfmt-ignore
     } else
       switch (true) {
         case byte < 0xa0:
-          res += String.fromCharCode(byte);
-          break;
+          res += String.fromCharCode(byte); break // oxfmt-ignore
         case byte <= 0xf5:
-          cur = 190 * (byte - 0xa0);
-          run = 1;
-          break;
+          cur = 190 * (byte - 0xa0); run = 1; break // oxfmt-ignore
         case byte <= 0xfb:
-          cur = 190 * 190 * (byte - 0xf5);
-          run = 2;
-          break;
+          cur = 190 * 190 * (byte - 0xf5); run = 2; break // oxfmt-ignore
         case byte <= 0xff:
-          cur = 190 * 190 * 190 * (byte - 0xfb);
-          run = 3;
-          break;
+          cur = 190 * 190 * 190 * (byte - 0xfb); run = 3; break // oxfmt-ignore
         default:
-          cur =
-            190 * 190 * 190 * 190 * (byte - 0xff) &&
-            (() => {
-              throw new Error("something is terribly wrong.");
-            })();
+          ctx?.log(`the volume is ${190 * 190 * 190 * 190 * (byte - 0xff)}`, "debug");
+          throw new Error("something is terribly wrong.");
       }
   }
   return res;
@@ -108,10 +87,10 @@ function fromUTF1(bytes: Uint8Array) {
 export { toUTF1, fromUTF1 }; // fun fact, the 1 is from when it was by bytes instead of bits. another example of which would be UCS-2, the precursor to UTF-16.
 export { toUTF7, fromUTF7 }; // fun fact, the 7 is by bits like utf-8, and it's because this was built so older mailers which are 7-bit like ASCII could represent stuff.
 
-function U7encode(binp: bigint) {
+function U7encode(binp: bigint, exzr = 0) {
   if (binp < 0) return ""; // sentinel
+  if (!binp) return "+" + "A".repeat(Math.ceil((exzr * 16) / 6)) + "-";
   const qui = Math.ceil(Math.log2(Number(binp)));
-  if (!Number.isFinite(qui)) return "+A-"; // qui & when binp === 0n
   let numeri = binp << (6n - (BigInt(qui) % 6n));
   // eslint-disable no-unused-expressions
   const Ui6A: number[] = [];
@@ -120,7 +99,8 @@ function U7encode(binp: bigint) {
   const b64a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
   return "+" + Ui6A.reduce((a, i) => a + b64a[i], "") + "-";
 }
-
+function toUTF7(str: string, c: { useO: boolean; withbom: boolean; asBytes: true }): Uint8Array;
+function toUTF7(str: string, c: { useO: boolean; withbom: boolean; asBytes: false }): string;
 function toUTF7(
   str: string,
   c: { useO: boolean; withbom: boolean; asBytes: boolean },
@@ -132,20 +112,22 @@ function toUTF7(
   const optional = /[!-&*;->@[\]-`{|}]/;
   let str7 = "";
   if (c?.withbom) str7 += U7encode(65279n);
-  let abc = -1n;
+  /* oxfmt-ignore */ let abc = -1n, dieu = 0n /* oxfmt-ignore */,
+    hz = 0,
+    pm = false;
   for (const char of str) {
-    if (direct.test(char) || (c?.useO && optional.test(char))) {
-      str7 += U7encode(abc) + char;
+    if (direct.test(char) || (c?.useO && optional.test(char)) || (pm = char == "+")) {
+      str7 += U7encode(abc, hz) + pm ? "+-" : char;
       abc = -1n;
       continue;
     } else {
       if (abc < 0) abc = 0n;
-      for (;;) {} // in-progress
+      if (!abc && !char.charCodeAt(0)) ++hz;
+      abc += BigInt(char.charCodeAt(0)) << (dieu++ << 4n);
     }
   }
-
   return c?.asBytes ? new Uint8Array(Array.from(str7, (x) => x.charCodeAt(0))) : str7;
-  // i wanted to have it auto-detect which is being returned, but that really did not work.
+  // i couldn't find any way other than overloading to get this to type nicely.
 }
 
 declare function fromUTF7(u7: Uint8Array | string): string;
