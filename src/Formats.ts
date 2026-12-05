@@ -127,6 +127,8 @@ const Formats = {
   TEXT_UTF16BE: new FormatDefinition("Plain Text (UTF-16 BE)", "UTF-16 BE", "txt", "text/plain; charset=UTF-16BE", Category.TEXT),
   TEXT_UTF32LE: new FormatDefinition("Plain Text (UTF-32 LE)", "UTF-32 LE", "txt", "text/plain; charset=UTF-32LE", Category.TEXT),
   TEXT_UTF32BE: new FormatDefinition("Plain Text (UTF-32 BE)", "UTF-32 BE", "txt", "text/plain; charset=UTF-32BE", Category.TEXT),
+  TEXT_UTF1: new FormatDefinition("Plain Text (UTF-1)", "UTF-1", "txt", "text/plain; charset=UTF-1", Category.TEXT), // ignore the part where UTF-1 doesn't exist because of how stupid it is
+  TEXT_UTF7: new FormatDefinition("Plain Text (UTF-7)", "UTF-7", "txt", "text/plain; charset=UTF-7", Category.TEXT), // more boring than UTF-1 but actually exists
 
   // data
   JSON: new FormatDefinition("JavaScript Object Notation", "json", "json", "application/json", Category.DATA),
