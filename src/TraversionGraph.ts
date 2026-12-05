@@ -58,6 +58,12 @@ const DEFAULT_CATEGORY_CHANGE_COST: number = 0.6; // Default cost for category c
 const LOSSY_COST_MULTIPLIER: number = 1.4; // Cost multiplier for lossy conversions. Higher values will make the algorithm prefer lossless conversions more strongly.
 const HANDLER_PRIORITY_COST: number = 0.02; // Cost multiplier for handler priority. Higher values will make the algorithm prefer handlers with higher priority more strongly.
 const FORMAT_PRIORITY_COST: number = 0.05; // Cost multiplier for format priority. Higher values will make the algorithm prefer formats with higher priority more strongly.
+// Cap for the format-priority cost. Format priority is only meant to break ties between
+// equivalent formats, but handlers with huge dynamic format lists (FFmpeg exposes ~360)
+// would otherwise charge late-alphabet formats like opus (index ~229) a priority cost of
+// ~11.5 — more than eleven conversion steps — making the router prefer absurd detours
+// (e.g. through PNG) over the direct conversion, and blowing up the A* search.
+const MAX_FORMAT_PRIORITY: number = 20;
 const ANY_OUTPUT_COST: number = 3; // Estimated cost from the ANY node to any other format. The real formats are only known after the step runs, so this is an optimistic guess that should lose to known conversion paths.
 const ANY_INPUT_COST: number = 2; // Extra cost for edges into handlers that accept SpecialFormats.ANY. Discourages generic "pack" conversions so the algorithm prefers more specific conversion paths (e.g. rename-then-convert over wrapping a file as-is).
 
@@ -413,10 +419,15 @@ export class TraversionGraph {
     });
 
     // Add cost based on format priority. ANY is priced by ANY_OUTPUT_COST instead, wherever it is listed.
+    // The priority is capped (see MAX_FORMAT_PRIORITY) so a format's position in a long
+    // handler list can't dominate the cost of the conversion step itself.
     const formatPriority =
       to.format.mime === SpecialFormats.ANY.mime
         ? 0
-        : (this.formatPriorityByHandler.get(handler)?.get(to.format.mime) ?? 0);
+        : Math.min(
+            this.formatPriorityByHandler.get(handler)?.get(to.format.mime) ?? 0,
+            MAX_FORMAT_PRIORITY,
+          );
     costs.push({
       reason: `Format priority (${formatPriority})`,
       cost: FORMAT_PRIORITY_COST * formatPriority,
