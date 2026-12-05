@@ -1,12 +1,24 @@
 import { afterAll, expect, test } from "bun:test";
 import puppeteer from "puppeteer";
 import { preview } from "vite";
-import type { FileData, FormatHandler, FileFormat, ConvertPathNode } from "../src/FormatHandler.js";
+import type {
+  FileData,
+  FormatHandler,
+  FileFormat,
+  ConvertPathNode,
+  HandlerDefinition,
+} from "../src/FormatHandler.js";
 import Formats from "../src/Formats.js";
 import type { HandlerName } from "../src/handlers/index.js";
 
 declare global {
   interface Window {
+        traversionGraph: {
+      getData(): Promise<{
+        nodes: { identifier: string; format: FileFormat }[];
+      }>;
+    };
+    handlerDefs: HandlerDefinition[];
     queryFormatNode: (
       testFunction: (value: ConvertPathNode) => boolean,
     ) => ConvertPathNode | undefined;
@@ -218,6 +230,43 @@ test(
     ]);
   },
   { timeout: 60000 },
+);
+
+test(
+  "flac → opus",
+  async () => {
+    // Opus has no Formats.* entry (it comes from FFmpeg's dynamic format list),
+    // so resolve both ends from the live graph instead.
+    const conversion = await page.evaluate(async () => {
+      const data = await window.traversionGraph.getData();
+      const flacNode = data.nodes.find((n) => n.identifier === "audio/flac(flac)");
+      const opusNode = data.nodes.find((n) => n.identifier === "audio/ogg(opus)");
+      const findHandler = (format: FileFormat, dir: "from" | "to") =>
+        window.handlerDefs.find((h) =>
+          h.supportedFormats?.some(
+            (f) => f.mime === format.mime && f.format === format.format && f[dir],
+          ),
+        );
+      if (!flacNode || !opusNode) return null;
+      const fromHandler = findHandler(flacNode.format, "from");
+      const toHandler = findHandler(opusNode.format, "to");
+      if (!fromHandler || !toHandler) return null;
+      const bytes = await fetch("/test/gaster.flac").then((r) => r.bytes());
+      const files: FileData[] = [{ bytes, name: "gaster.flac" }];
+      return await window.tryConvertByTraversing(
+        files,
+        { format: flacNode.format, handler: fromHandler },
+        { format: opusNode.format, handler: toHandler },
+      );
+    });
+
+    expect(conversion).toBeTruthy();
+    expect(conversion!.path.map((c) => c.format.mime)).toEqual(["audio/flac", "audio/ogg"]);
+    expect(conversion?.files.length).toBe(1);
+    const fileSize = Object.values(conversion!.files[0].bytes).length;
+    expect(fileSize).toBeGreaterThan(1000);
+  },
+  { timeout: 120000 },
 );
 
 test(
