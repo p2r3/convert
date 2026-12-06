@@ -1,6 +1,7 @@
 import Formats from "src/Formats.ts";
 import type { FormatHandler, FileData, FileFormat } from "../FormatHandler.ts";
 import { decode, encode } from "src/common/index.ts";
+import { toUTF1, fromUTF1, toUTF7, fromUTF7 } from "./xtencode/extraUTF.ts";
 
 function hasPrefix(bytes: Uint8Array, prefix: number[]) {
   if (bytes.length < prefix.length) return false;
@@ -101,6 +102,8 @@ export default class textEncodingHandler implements FormatHandler {
     Formats.TEXT_UTF16BE.builder("utf16be").lossless().fromTo(),
     Formats.TEXT_UTF32LE.builder("utf32le").lossless().fromTo(),
     Formats.TEXT_UTF32BE.builder("utf32be").lossless().fromTo(),
+    Formats.TEXT_UTF1.builder("utf1").lossless().fromTo(),
+    Formats.TEXT_UTF7.builder("utf7").lossless().fromTo(), // because this technically encodes utf-16, i may make LE/BE versions later -- bas
   ];
   public ready = false;
 
@@ -128,6 +131,10 @@ export default class textEncodingHandler implements FormatHandler {
         text = decodeUTF32(inBytes, true);
       } else if (inf === "utf32be") {
         text = decodeUTF32(inBytes, false);
+      } else if (inf == "utf1") {
+        text = fromUTF1(inBytes);
+      } else if (inf == "utf7") {
+        text = fromUTF7(inBytes);
       } else {
         // Try BOM detection
         if (hasPrefix(inBytes, [0xef, 0xbb, 0xbf])) {
@@ -140,6 +147,13 @@ export default class textEncodingHandler implements FormatHandler {
           text = decodeUTF16(inBytes.subarray(2), true);
         } else if (hasPrefix(inBytes, [0xfe, 0xff])) {
           text = decodeUTF16(inBytes.subarray(2), false);
+        } else if (hasPrefix(inBytes, [0xf7, 0x64, 0x4c])) {
+          text = fromUTF1(inBytes.subarray(3));
+        } else if (
+          hasPrefix(inBytes, [0x2b, 0x2f, 0x76]) &&
+          inBytes.length > 3 == [0x38, 0x39, 0x2b, 0x2f].includes(inBytes?.[3]) // UTF-7 technically has several possible BOMs so
+        ) {
+          text = fromUTF7(inBytes); // we'll just have to fall back to .slice(1) for this one sorry
         } else {
           // default to utf-8
           text = decodeUsingTextDecoder(inBytes, "utf-8");
@@ -179,6 +193,10 @@ export default class textEncodingHandler implements FormatHandler {
         outBytes = encodeUTF32(text, true, true);
       } else if (outf === "utf32be") {
         outBytes = encodeUTF32(text, false, true);
+      } else if (outf == "utf1") {
+        outBytes = toUTF1(text);
+      } else if (outf == "utf7") {
+        outBytes = toUTF7(text, { asBytes: true });
       } else {
         outBytes = encode(text);
       }

@@ -123,6 +123,7 @@ function U7encode(binp: bigint, exzr = 0) {
   // eslint-enable no-unused-expressions
   return "+" + Ui6A.reduce((a, i) => a + b64a[i], "") + "-";
 }
+type NiceU18A = Uint8Array<ArrayBuffer>;
 /**
  * encodes a string into UTF-7
  * when asBytes is true, a byte-array representing the output string is returned
@@ -130,7 +131,7 @@ function U7encode(binp: bigint, exzr = 0) {
  * @param c config options. useO: whether to use set O or encode those characters. withbom: whether to force a BOM
  * @returns a byte array representing the UTF-7 encoding.
  */
-function toUTF7(str: string, c: { useO?: boolean; withbom?: boolean; asBytes: true }): Uint8Array;
+function toUTF7(str: string, c: { useO?: boolean; withbom?: boolean; asBytes: true }): NiceU18A;
 /**
  * encodes a string into UTF-7
  * when asBytes is false, the output string is returned directly.
@@ -149,18 +150,18 @@ function toUTF7(str: string, c?: { useO?: boolean; withbom?: boolean; asBytes?: 
 function toUTF7(
   str: string,
   c?: { useO?: boolean; withbom?: boolean; asBytes?: boolean },
-): Uint8Array | string; // if true and false cases were'nt enough already
+): NiceU18A | string; // if true and false cases were'nt enough already
 function toUTF7(
   str: string,
   c?: { useO?: boolean; withbom?: boolean; asBytes?: boolean },
-): Uint8Array | string {
+): NiceU18A | string {
   // first: a few notes.
   // because utf-7 is very stringable, the input and output for both ends are always (string) => string
   // any use of .getCharCode() instead of .getCodePoint() is intentional, because UTF-7 can only directly encode charcodes.
   const direct = /[A-Za-z,-9'():?]/;
   const optional = /[!-&*;->@[\]-`{|}]/;
   let str7 = "";
-  if (c?.withbom) str7 += U7encode(65279n);
+  if (c?.withbom && str.charCodeAt(0) != 65279) str7 += U7encode(65279n);
   /* oxfmt-ignore */ let abc = -1n, dieu = 0n /* oxfmt-ignore */,
     hz = 0,
     pm = false;
@@ -227,7 +228,7 @@ function U7decode(str: string): string {
     dcarr = Uint8Array.fromBase64(str);
   }
   if (!dcarr) {
-    // i cannot say else otherwise Uint8Array is retyped to never. i wish i was kidding
+    // i cannot use else otherwise Uint8Array is retyped to never. i wish i was kidding
     dcarr = new Uint8Array(Array.from(atob(str), (x) => x.charCodeAt(0)));
   }
   return String.fromCharCode(...new Uint16Array(dcarr.buffer));
