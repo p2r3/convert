@@ -8,6 +8,7 @@ import securityHeaders from "./src/securityHeaders.cjs";
 // optional requirement -> handlers that need it
 const optionalHandlers = {
   clang: ["clang"],
+  "rust-wasm": "rust",
 };
 
 const excludedHandlers = Object.entries(optionalHandlers)

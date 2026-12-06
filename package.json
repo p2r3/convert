@@ -48,6 +48,7 @@
     "@myriaddreamin/typst-ts-renderer": "^0.7.0",
     "@myriaddreamin/typst-ts-web-compiler": "^0.7.0",
     "@myriaddreamin/typst.ts": "^0.7.0",
+    "@oligami/browser_wasi_shim-threads": "^0.5.0",
     "@preact/signals": "^2.11.4",
     "@sqlite.org/sqlite-wasm": "^3.54.1-build1",
     "@stringsync/vexml": "^0.1.12",

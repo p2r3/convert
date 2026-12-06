@@ -158,4 +158,9 @@ export default [
     hash: ["sha256", "e014047823617bf88b05161141e66d068accadd49d58ba2d91ed80c50152ec3c"],
     assemble: "assemble.ts",
   },
+  {
+    name: "rust-wasm",
+    assemble: "assemble.ts",
+    optional: true,
+  },
 ] satisfies RequirementsConfig;
