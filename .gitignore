@@ -8,3 +8,4 @@ release
 cache.json
 built
 dist-electron
+*.patch

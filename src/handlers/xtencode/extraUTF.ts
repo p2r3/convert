@@ -87,16 +87,16 @@ function fromUTF1(bytes: Uint8Array, ctx?: ConvertContext) {
 export { toUTF1, fromUTF1 }; // fun fact, the 1 is from when it was by bytes instead of bits. another example of which would be UCS-2, the precursor to UTF-16.
 export { toUTF7, fromUTF7 }; // fun fact, the 7 is by bits like utf-8, and it's because this was built so older mailers which are 7-bit like ASCII could represent stuff.
 
+const b64a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 function U7encode(binp: bigint, exzr = 0) {
   if (binp < 0) return ""; // sentinel
   if (!binp) return "+" + "A".repeat(Math.ceil((exzr * 16) / 6)) + "-";
-  const qui = Math.ceil(Math.log2(Number(binp)));
-  let numeri = binp << (6n - (BigInt(qui) % 6n));
+  const qui = 6 - (binp.toString(0b10).length % 6);
+  let numeri = binp << BigInt(qui % 6);
   // eslint-disable no-unused-expressions
   const Ui6A: number[] = [];
   while (numeri) Ui6A.unshift(Number(numeri % 64n)) && (numeri >>= 6n);
   // eslint-enable no-unused-expressions
-  const b64a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
   return "+" + Ui6A.reduce((a, i) => a + b64a[i], "") + "-";
 }
 function toUTF7(str: string, c: { useO: boolean; withbom: boolean; asBytes: true }): Uint8Array;
@@ -130,4 +130,35 @@ function toUTF7(
   // i couldn't find any way other than overloading to get this to type nicely.
 }
 
-declare function fromUTF7(u7: Uint8Array | string): string;
+function fromUTF7(u7: Uint8Array | string, ctx?: ConvertContext): string {
+  if (typeof u7 != "string") {
+    try {u7 = String.fromCharCode(...u7)} // oxfmt-ignore
+    catch (e) {if (e instanceof Error) ctx?.log(e?.stack ?? `${e}`,"debug"); // oxfmt-ignore
+      if (typeof u7 != "string") u7 = u7.reduce((a:string,i) => a+String.fromCharCode(i),"")} // oxfmt-ignore
+  }
+  let res = "";
+  // oxfmt-ignore
+  let pm = false, bu = ""; // escape tracking
+  for (const char of u7) {
+    if (pm) {
+      if (b64a.includes(char)) bu += char;
+      // prettier-ignore-start
+      else {
+        pm = char == "+";
+        if (!bu.length) {
+          if (char == "-") res += "+";
+          else if (char == "+") ctx?.log("this may be undefined behaviou?r\\.", "warn");
+          else res += ctx?.log("nonsencical escape", "error") || char;
+        } else res += U7decode(bu) + (char == "-" ? "" : char);
+        bu = "";
+      }
+      // prettier-ignore-end
+    } else {
+      if ((pm = char == "+")) continue;
+      if (!/[!-*,-[\]-`{|}]/.test(char)) throw new Error("invalid character: " + char);
+      res += char;
+    }
+  }
+  return res;
+}
+declare function U7decode(str: string): string;
