@@ -1,6 +1,12 @@
 // import Formats from "src/Formats.ts";
 import type { ConvertContext } from "src/ui/ProgressStore.ts";
 
+/**
+ * checks the length of a string in utf-1 by means of how it may be done for the replacement utf-8
+ * @param str string to check
+ * @returns the byte-length of the string in UTF-1
+ * @throws SyntaxError if typescript was right
+ */
 function leninU1(str: string): number {
   let i = 0;
   for (const char of Array.from(str, (x) => x.codePointAt(0))) {
@@ -12,10 +18,16 @@ function leninU1(str: string): number {
   }
   return i;
 }
+/**
+ * converts a string of an arbitrary encoding (typically assumed to be UTF-8 but technically UTF-16) to the accursed UTF-1
+ * @param str the string to convert
+ * @param bomify whether or not to force a BOM.
+ * @returns a byte-array representing the UTF-1 encoding of the string
+ */
 function toUTF1(str: string, bomify: boolean = false) {
   const buf = new Uint8Array(leninU1(str) + (bomify ? 3 : 0));
   let off = 0;
-  if (bomify) {
+  if (bomify && str.codePointAt(0) != 65279) {
     [buf[0], buf[1], buf[2]] = [0xf7, 0x64, 0x4c];
     off += 3;
   }
@@ -54,6 +66,12 @@ function toUTF1(str: string, bomify: boolean = false) {
     }
   return buf;
 }
+/**
+ * converts a byte-string from the accursed UTF-1 into something actually useful.
+ * @param bytes the data to be decoded
+ * @param ctx the context if there is one
+ * @returns the decoded string
+ */
 function fromUTF1(bytes: Uint8Array, ctx?: ConvertContext) {
   let run = 0;
   let res = "";
@@ -88,8 +106,14 @@ export { toUTF1, fromUTF1 }; // fun fact, the 1 is from when it was by bytes ins
 export { toUTF7, fromUTF7 }; // fun fact, the 7 is by bits like utf-8, and it's because this was built so older mailers which are 7-bit like ASCII could represent stuff.
 
 const b64a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+/**
+ * encodes a sequences of UTF-16 code units (packed into a BigInt) into UTF-7 modified Base64
+ * @param binp the input sequence.
+ * @param exzr the amount of trailing zeroes
+ * @returns +(base64 encoding of sequence)-
+ */
 function U7encode(binp: bigint, exzr = 0) {
-  if (binp < 0) return ""; // sentinel
+  if (binp < 0) return ""; // es6 (not es2015 because it will release long after 2015) value
   if (!binp) return "+" + "A".repeat(Math.ceil((exzr * 16) / 6)) + "-";
   const qui = 6 - (binp.toString(0b10).length % 6);
   let numeri = binp << BigInt(qui % 6);
@@ -99,11 +123,36 @@ function U7encode(binp: bigint, exzr = 0) {
   // eslint-enable no-unused-expressions
   return "+" + Ui6A.reduce((a, i) => a + b64a[i], "") + "-";
 }
-function toUTF7(str: string, c: { useO: boolean; withbom: boolean; asBytes: true }): Uint8Array;
-function toUTF7(str: string, c: { useO: boolean; withbom: boolean; asBytes: false }): string;
+/**
+ * encodes a string into UTF-7
+ * when asBytes is true, a byte-array representing the output string is returned
+ * @param str the string to be encoded.
+ * @param c config options. useO: whether to use set O or encode those characters. withbom: whether to force a BOM
+ * @returns a byte array representing the UTF-7 encoding.
+ */
+function toUTF7(str: string, c: { useO?: boolean; withbom?: boolean; asBytes: true }): Uint8Array;
+/**
+ * encodes a string into UTF-7
+ * when asBytes is false, the output string is returned directly.
+ * @param str the string to be encoded
+ * @param c config options. useO: whether to use set O or encode those characters. withbom: whether to force a BOM
+ * @returns the string encoded in UTF-7, which can safely be represented on most if not all systems.
+ */
+function toUTF7(str: string, c?: { useO?: boolean; withbom?: boolean; asBytes?: false }): string;
+/**
+ * encodes a String into UTF-7
+ * this case should preferrably never be selected, but if it does then something may need to change.
+ * @param str the string to be encoded
+ * @param c config options. useO: whether to use set O or encode those characters. withbom: whether to force a BOM
+ * @returns can't be entirely sure about this one actually. and that's why the overloads exist to try to eliminate that uncertainty
+ */
 function toUTF7(
   str: string,
-  c: { useO: boolean; withbom: boolean; asBytes: boolean },
+  c?: { useO?: boolean; withbom?: boolean; asBytes?: boolean },
+): Uint8Array | string; // if true and false cases were'nt enough already
+function toUTF7(
+  str: string,
+  c?: { useO?: boolean; withbom?: boolean; asBytes?: boolean },
 ): Uint8Array | string {
   // first: a few notes.
   // because utf-7 is very stringable, the input and output for both ends are always (string) => string
@@ -130,6 +179,12 @@ function toUTF7(
   // i couldn't find any way other than overloading to get this to type nicely.
 }
 
+/**
+ * decodes a string (bytes or unicode) from UTF-7.
+ * @param u7 the UTF-7 encoding, either as a string or byte array
+ * @param ctx context if there is one
+ * @returns the decoded string
+ */
 function fromUTF7(u7: Uint8Array | string, ctx?: ConvertContext): string {
   if (typeof u7 != "string") {
     try {u7 = String.fromCharCode(...u7)} // oxfmt-ignore
@@ -161,4 +216,19 @@ function fromUTF7(u7: Uint8Array | string, ctx?: ConvertContext): string {
   }
   return res;
 }
-declare function U7decode(str: string): string;
+/**
+ * currently a bit of a dummy method lol (no idea if it actually works, just didn't feel like writing it so having the environment do it instead)
+ * @param str encoded stuff
+ * @returns presumably, whatever string the input encoded.
+ */
+function U7decode(str: string): string {
+  let dcarr: Uint8Array | undefined;
+  if ("fromBase64" in Uint8Array) {
+    dcarr = Uint8Array.fromBase64(str);
+  }
+  if (!dcarr) {
+    // i cannot say else otherwise Uint8Array is retyped to never. i wish i was kidding
+    dcarr = new Uint8Array(Array.from(atob(str), (x) => x.charCodeAt(0)));
+  }
+  return String.fromCharCode(...new Uint16Array(dcarr.buffer));
+}
