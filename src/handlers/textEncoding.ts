@@ -151,9 +151,9 @@ export default class textEncodingHandler implements FormatHandler {
           text = fromUTF1(inBytes.subarray(3));
         } else if (
           hasPrefix(inBytes, [0x2b, 0x2f, 0x76]) &&
-          inBytes.length > 3 == [0x38, 0x39, 0x2b, 0x2f].includes(inBytes?.[3]) // UTF-7 technically has several possible BOMs so
+          [0x38, 0x39, 0x2b, 0x2f].includes(inBytes[3]) // UTF-7 technically has several possible BOMs so
         ) {
-          text = fromUTF7(inBytes); // we'll just have to fall back to .slice(1) for this one sorry
+          text = fromUTF7(inBytes).replace(/^﻿/, "");
         } else {
           // default to utf-8
           text = decodeUsingTextDecoder(inBytes, "utf-8");

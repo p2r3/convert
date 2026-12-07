@@ -1,4 +1,3 @@
-// import Formats from "src/Formats.ts";
 import type { ConvertContext } from "src/ui/ProgressStore.ts";
 
 /**
@@ -25,14 +24,15 @@ function leninU1(str: string): number {
  * @returns a byte-array representing the UTF-1 encoding of the string
  */
 function toUTF1(str: string, bomify: boolean = false) {
-  const buf = new Uint8Array(leninU1(str) + (bomify ? 3 : 0));
+  const bom = bomify && str.codePointAt(0) != 65279;
+  const buf = new Uint8Array(leninU1(str) + (bom ? 3 : 0));
   let off = 0;
-  if (bomify && str.codePointAt(0) != 65279) {
+  if (bom) {
     [buf[0], buf[1], buf[2]] = [0xf7, 0x64, 0x4c];
     off += 3;
   }
   // oxlint-disable unicorn/consistent-function-scoping
-  const rem = (r: number) => (r < 94 ? 0x21 + r : 0xa0 + r);
+  const rem = (r: number) => (r < 94 ? 0x21 + r : 0x42 + r);
   const f190 = (a: number) => (a / 190) ^ 0;
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- ward exists solely because i know it's safe but ts doesn't lol
   const ward = (c: string, o: number) => (c.codePointAt(0) as number) - o;
@@ -44,14 +44,14 @@ function toUTF1(str: string, bomify: boolean = false) {
         buf[off++] = char.charCodeAt(0);
         break; // cca is safe for at least this case
       case 2:
-        w = ward(char, -0x100);
-        // eslint-disable no-unused-expressions
+        w = ward(char, 0x100);
         if (w < 0) {
-          (buf[off++] = 0xa0 + f190(w)) && (buf[off++] = w+0x100); // oxfmt-ignore
+          buf[off++] = 0xa0;
+          buf[off++] = w + 0x100;
         } else {
-          (buf[off++] = 0xa1 + f190(w)) && (buf[off++] = rem(w % 190)); // oxfmt-ignore
+          buf[off++] = 0xa1 + f190(w);
+          buf[off++] = rem(w % 190);
         }
-        // eslint-enable no-unused-expressions
         break;
       case 3:
         w = ward(char, 0x4016);
@@ -77,7 +77,7 @@ function fromUTF1(bytes: Uint8Array, ctx?: ConvertContext) {
   let res = "";
   let cur = 0;
   // oxlint-disable-next-line unicorn/consistent-function-scoping
-  const idx = (c: number) => (c & 0x80 ? c - 0xa0 : c - 0x21);
+  const idx = (c: number) => (c & 0x80 ? c - 0x42 : c - 0x21);
   for (const byte of bytes) {
     if (run) {
       if ((byte & 0x7f) < 0x20 || !(byte - 0x20 && byte - 0x7f))
@@ -89,17 +89,20 @@ function fromUTF1(bytes: Uint8Array, ctx?: ConvertContext) {
       switch (true) {
         case byte < 0xa0:
           res += String.fromCharCode(byte); break // oxfmt-ignore
+        case byte == 0xa0:
+          cur = 0x42; run = 1; break // oxfmt-ignore
         case byte <= 0xf5:
-          cur = 190 * (byte - 0xa0); run = 1; break // oxfmt-ignore
+          cur = 0x100 + 190 * (byte - 0xa1); run = 1; break // oxfmt-ignore
         case byte <= 0xfb:
-          cur = 190 * 190 * (byte - 0xf5); run = 2; break // oxfmt-ignore
+          cur = 0x4016 + 190 * 190 * (byte - 0xf6); run = 2; break // oxfmt-ignore
         case byte <= 0xff:
-          cur = 190 * 190 * 190 * (byte - 0xfb); run = 3; break // oxfmt-ignore
+          cur = 0x38e2e + 190 * 190 * 190 * 190 * (byte - 0xfc); run = 4; break // oxfmt-ignore
         default:
           ctx?.log(`the volume is ${190 * 190 * 190 * 190 * (byte - 0xff)}`, "debug");
           throw new Error("something is terribly wrong.");
       }
   }
+  if (run) throw new RangeError("input UTF-1 bytestring is truncated.");
   return res;
 }
 export { toUTF1, fromUTF1 }; // fun fact, the 1 is from when it was by bytes instead of bits. another example of which would be UCS-2, the precursor to UTF-16.
@@ -109,19 +112,16 @@ const b64a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 /**
  * encodes a sequences of UTF-16 code units (packed into a BigInt) into UTF-7 modified Base64
  * @param binp the input sequence.
- * @param exzr the amount of trailing zeroes
+ * @param units the amount of UTF-16 code units packed into binp
  * @returns +(base64 encoding of sequence)-
  */
-function U7encode(binp: bigint, exzr = 0) {
+function U7encode(binp: bigint, units: number) {
   if (binp < 0) return ""; // es6 (not es2015 because it will release long after 2015) value
-  if (!binp) return "+" + "A".repeat(Math.ceil((exzr * 16) / 6)) + "-";
-  const qui = 6 - (binp.toString(0b10).length % 6);
-  let numeri = binp << BigInt(qui % 6);
-  // eslint-disable no-unused-expressions
-  const Ui6A: number[] = [];
-  while (numeri) Ui6A.unshift(Number(numeri % 64n)) && (numeri >>= 6n);
-  // eslint-enable no-unused-expressions
-  return "+" + Ui6A.reduce((a, i) => a + b64a[i], "") + "-";
+  const digits = Math.ceil((units * 16) / 6);
+  const numeri = binp << BigInt(digits * 6 - units * 16);
+  let out = "";
+  for (let i = digits - 1; i >= 0; i--) out += b64a[Number((numeri >> BigInt(i * 6)) & 63n)];
+  return "+" + out + "-";
 }
 type NiceU18A = Uint8Array<ArrayBuffer>;
 /**
@@ -158,24 +158,25 @@ function toUTF7(
   // first: a few notes.
   // because utf-7 is very stringable, the input and output for both ends are always (string) => string
   // any use of .getCharCode() instead of .getCodePoint() is intentional, because UTF-7 can only directly encode charcodes.
-  const direct = /[A-Za-z,-9'():?]/;
+  const direct = /[A-Za-z,-9'():? \t\r\n]/;
   const optional = /[!-&*;->@[\]-`{|}]/;
   let str7 = "";
-  if (c?.withbom && str.charCodeAt(0) != 65279) str7 += U7encode(65279n);
-  /* oxfmt-ignore */ let abc = -1n, dieu = 0n /* oxfmt-ignore */,
-    hz = 0,
+  if (c?.withbom && str.charCodeAt(0) != 65279) str7 += U7encode(65279n, 1);
+  /* oxfmt-ignore */ let abc = -1n, dieu = 0 /* oxfmt-ignore */,
     pm = false;
   for (const char of str) {
-    if (direct.test(char) || (c?.useO && optional.test(char)) || (pm = char == "+")) {
-      str7 += U7encode(abc, hz) + pm ? "+-" : char;
+    if ((pm = char == "+") || direct.test(char) || (c?.useO && optional.test(char))) {
+      str7 += U7encode(abc, dieu) + (pm ? "+-" : char);
       abc = -1n;
+      dieu = 0;
       continue;
     } else {
       if (abc < 0) abc = 0n;
-      if (!abc && !char.charCodeAt(0)) ++hz;
-      abc += BigInt(char.charCodeAt(0)) << (dieu++ << 4n);
+      for (let i = 0; i < char.length; i++) abc = (abc << 16n) | BigInt(char.charCodeAt(i));
+      dieu += char.length;
     }
   }
+  str7 += U7encode(abc, dieu);
   return c?.asBytes ? new Uint8Array(Array.from(str7, (x) => x.charCodeAt(0))) : str7;
   // i couldn't find any way other than overloading to get this to type nicely.
 }
@@ -198,23 +199,22 @@ function fromUTF7(u7: Uint8Array | string, ctx?: ConvertContext): string {
   for (const char of u7) {
     if (pm) {
       if (b64a.includes(char)) bu += char;
-      // prettier-ignore-start
       else {
         pm = char == "+";
         if (!bu.length) {
           if (char == "-") res += "+";
           else if (char == "+") ctx?.log("this may be undefined behaviou?r\\.", "warn");
           else res += ctx?.log("nonsencical escape", "error") || char;
-        } else res += U7decode(bu) + (char == "-" ? "" : char);
+        } else res += U7decode(bu) + (char == "-" || pm ? "" : char);
         bu = "";
       }
-      // prettier-ignore-end
     } else {
       if ((pm = char == "+")) continue;
-      if (!/[!-*,-[\]-`{|}]/.test(char)) throw new Error("invalid character: " + char);
+      if (!/[\t\n\r -*,-[\]-}]/.test(char)) throw new Error("invalid character: " + char);
       res += char;
     }
   }
+  if (pm && bu.length) res += U7decode(bu);
   return res;
 }
 /**
@@ -231,5 +231,8 @@ function U7decode(str: string): string {
     // i cannot use else otherwise Uint8Array is retyped to never. i wish i was kidding
     dcarr = new Uint8Array(Array.from(atob(str), (x) => x.charCodeAt(0)));
   }
-  return String.fromCharCode(...new Uint16Array(dcarr.buffer));
+  let res = "";
+  for (let i = 0; i + 1 < dcarr.length; i += 2)
+    res += String.fromCharCode((dcarr[i] << 8) | dcarr[i + 1]);
+  return res;
 }
