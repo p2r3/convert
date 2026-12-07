@@ -111,17 +111,20 @@ export { toUTF7, fromUTF7 }; // fun fact, the 7 is by bits like utf-8, and it's 
 const b64a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 /**
  * encodes a sequences of UTF-16 code units (packed into a BigInt) into UTF-7 modified Base64
- * @param binp the input sequence.
+ * @param biginp the input sequence.
  * @param units the amount of UTF-16 code units packed into binp
+ * @param zta "zeroes to append"
  * @returns +(base64 encoding of sequence)-
  */
-function U7encode(binp: bigint, units: number) {
-  if (binp < 0) return ""; // es6 (not es2015 because it will release long after 2015) value
+function U7encode(biginp: bigint, units: number, zta: number) {
+  if (biginp < 0) return ""; // es6 (not es2015 because it will release long after 2015) value
+  const zout = "+" + "A".repeat(Math.ceil((zta * 16) / 6)) + "-";
+  if (!binp) return zout;
   const digits = Math.ceil((units * 16) / 6);
-  const numeri = binp << BigInt(digits * 6 - units * 16);
+  const numeri = biginp << BigInt(digits * 6 - units * 16);
   let out = "";
   for (let i = digits - 1; i >= 0; i--) out += b64a[Number((numeri >> BigInt(i * 6)) & 63n)];
-  return "+" + out + "-";
+  return (zta?zout:"") + "+" + out + "-";
 }
 type NiceU18A = Uint8Array<ArrayBuffer>;
 /**
@@ -162,8 +165,9 @@ function toUTF7(
   const optional = /[!-&*;->@[\]-`{|}]/;
   let str7 = "";
   if (c?.withbom && str.charCodeAt(0) != 65279) str7 += U7encode(65279n, 1);
-  /* oxfmt-ignore */ let abc = -1n, dieu = 0 /* oxfmt-ignore */,
-    pm = false;
+  let abc = -1n,
+  /* oxfmt-ignore */ dieu = 0, zc = 0 /* oxfmt-ignore */,
+    zx = true, pm = false;
   for (const char of str) {
     if ((pm = char == "+") || direct.test(char) || (c?.useO && optional.test(char))) {
       str7 += U7encode(abc, dieu) + (pm ? "+-" : char);
@@ -174,6 +178,7 @@ function toUTF7(
       if (abc < 0) abc = 0n;
       for (let i = 0; i < char.length; i++) abc = (abc << 16n) | BigInt(char.charCodeAt(i));
       dieu += char.length;
+      if (zx) if (!char.codePointAt(0)) zc += char.length; else zx = false;
     }
   }
   str7 += U7encode(abc, dieu);
