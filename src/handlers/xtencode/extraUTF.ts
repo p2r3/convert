@@ -116,15 +116,15 @@ const b64a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
  * @param zta "zeroes to append"
  * @returns +(base64 encoding of sequence)-
  */
-function U7encode(biginp: bigint, units: number, zta: number) {
+function U7encode(biginp: bigint, units: number, zta = 0) {
   if (biginp < 0) return ""; // es6 (not es2015 because it will release long after 2015) value
   const zout = "+" + "A".repeat(Math.ceil((zta * 16) / 6)) + "-";
-  if (!binp) return zout;
+  if (!biginp && zta) return zout;
   const digits = Math.ceil((units * 16) / 6);
   const numeri = biginp << BigInt(digits * 6 - units * 16);
   let out = "";
   for (let i = digits - 1; i >= 0; i--) out += b64a[Number((numeri >> BigInt(i * 6)) & 63n)];
-  return (zta?zout:"") + "+" + out + "-";
+  return (zta ? zout : "") + "+" + out + "-";
 }
 type NiceU18A = Uint8Array<ArrayBuffer>;
 /**
@@ -166,8 +166,10 @@ function toUTF7(
   let str7 = "";
   if (c?.withbom && str.charCodeAt(0) != 65279) str7 += U7encode(65279n, 1);
   let abc = -1n,
-  /* oxfmt-ignore */ dieu = 0, zc = 0 /* oxfmt-ignore */,
-    zx = true, pm = false;
+    /* oxfmt-ignore */ dieu = 0,
+    zc = 0 /* oxfmt-ignore */,
+    zx = true,
+    pm = false;
   for (const char of str) {
     if ((pm = char == "+") || direct.test(char) || (c?.useO && optional.test(char))) {
       str7 += U7encode(abc, dieu) + (pm ? "+-" : char);
@@ -178,7 +180,9 @@ function toUTF7(
       if (abc < 0) abc = 0n;
       for (let i = 0; i < char.length; i++) abc = (abc << 16n) | BigInt(char.charCodeAt(i));
       dieu += char.length;
-      if (zx) if (!char.codePointAt(0)) zc += char.length; else zx = false;
+      if (zx)
+        if (!char.codePointAt(0)) zc += char.length;
+        else zx = false;
     }
   }
   str7 += U7encode(abc, dieu);
