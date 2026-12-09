@@ -329,12 +329,9 @@ export function encodeUTF8Mod(str: string, usebom?: boolean): NiceU18A {
  * @throws Error if the sequence is malformed
  */
 export function decodeUTF8Mod(bytes: NiceU18A): string {
-  // prettier-ignore-start
-  let run = 0,
-    mil = 0,
+  let [run, mil] = [0, 0],
     res = "",
     itb = 0;
-  // prettier-ignore-end
   for (const byte of bytes) {
     itb = (byte & 0xe0) >> 5; // 0xx/100: monobyte, 101: continuation, 110/111: initial
     if (run) {
@@ -379,3 +376,26 @@ export function decodeUTF8Mod(bytes: NiceU18A): string {
   }
   return res;
 }
+// oxfmt-ignore
+const toEBCDIC = new Uint8Array([
+  0,1,2,3,0x37,0x2d,0x2e,0x2f,0x16,0x05,0x15,11,12,13,14,15,
+  16,17,18,19,0x3c,0x3d,0x32,0x26,24,25,0x3f,0x27,28,29,30,31,
+  0x40,0x5a,0x7f,0x7b,0x5b,0x6c,0x50,0x7d,0x4d,0x5d,0x5c,0x4e,0x6b,0x60,0x4b,0x61,
+  240,241,242,243,244,245,246,247,248,249,0x7a,0x5e,0x4c,0x7e,0x6e,0x6f,
+  0x7c,193,194,195,196,197,198,199,200,201,209,210,211,212,213,214,
+  215,216,217,226,227,228,229,230,231,232,233,0xad,0xe0,0xbd,0x5f,0x6d,
+  0x79,129,130,131,132,133,134,135,136,137,145,146,147,148,149,150,
+  151,152,153,162,163,164,165,166,167,168,169,0xc0,0x4f,0xd0,0xa1,0x07,
+  32,33,34,35,36,37,0x06,0x17,40,41,42,43,44,0x09,0x0a,0x1b,
+  0x30,0x31,0x1a,51,52,53,54,0x08,56,57,58,59,0x04,0x14,0x3e,-1,
+  65,66,67,68,69,70,71,72,73,74,81,82,83,84,85,86,
+  87,88,89,98,99,100,101,102,103,104,105,106,112,113,114,115,
+  116,117,118,119,120,0x80,138,139,140,141,142,143,0x90,154,155,156,
+  157,158,159,0xa0,170,171,172,174,175,176,177,178,179,180,181,182,
+  183,184,185,186,187,188,190,191,202,203,204,205,206,207,218,219,
+  220,221,222,223,0xe1,234,235,236,237,238,239,250,251,252,253,254
+]);
+export const encodeUTFEBCDIC = (str: string, addBOM = false) =>
+  Uint8Array.from(encodeUTF8Mod(str, addBOM), (v) => toEBCDIC[v]);
+export const decodeUTFEBCDIC = (bytes: NiceU18A) =>
+  decodeUTF8Mod(bytes.map(toEBCDIC.indexOf.bind(toEBCDIC)));
