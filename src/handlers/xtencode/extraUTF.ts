@@ -113,18 +113,18 @@ const b64a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
  * encodes a sequences of UTF-16 code units (packed into a BigInt) into UTF-7 modified Base64
  * @param biginp the input sequence.
  * @param units the amount of UTF-16 code units packed into binp
- * @param zta "zeroes to append"
+ * @param zta zeroes to append, if any
  * @returns +(base64 encoding of sequence)-
  */
 function U7encode(biginp: bigint, units: number, zta = 0) {
   if (biginp < 0) return ""; // es6 (not es2015 because it will release long after 2015) value
-  const zout = "+" + "A".repeat(Math.ceil((zta * 16) / 6)) + "-";
-  if (!biginp && zta) return zout;
+  const zerout = "+" + "A".repeat(Math.ceil((zta * 16) / 6)) + "-";
+  if (!biginp && zta) return zerout;
   const digits = Math.ceil((units * 16) / 6);
   const numeri = biginp << BigInt(digits * 6 - units * 16);
   let out = "";
   for (let i = digits - 1; i >= 0; i--) out += b64a[Number((numeri >> BigInt(i * 6)) & 63n)];
-  return (zta ? zout : "") + "+" + out + "-";
+  return (zta ? zerout : "") + "+" + out + "-";
 }
 type NiceU18A = Uint8Array<ArrayBuffer>;
 /**
@@ -166,15 +166,16 @@ function toUTF7(
   let str7 = "";
   if (c?.withbom && str.charCodeAt(0) != 65279) str7 += U7encode(65279n, 1);
   let abc = -1n,
-    /* oxfmt-ignore */ dieu = 0,
-    zc = 0 /* oxfmt-ignore */,
+    dieu = 0,
+    zc = 0,
     zx = true,
     pm = false;
   for (const char of str) {
     if ((pm = char == "+") || direct.test(char) || (c?.useO && optional.test(char))) {
-      str7 += U7encode(abc, dieu) + (pm ? "+-" : char);
+      str7 += U7encode(abc, dieu, zc) + (pm ? "+-" : char);
       abc = -1n;
       dieu = 0;
+      [zc, zx] = [0, true];
       continue;
     } else {
       if (abc < 0) abc = 0n;
@@ -185,7 +186,7 @@ function toUTF7(
         else zx = false;
     }
   }
-  str7 += U7encode(abc, dieu);
+  str7 += U7encode(abc, dieu, zc);
   return c?.asBytes ? new Uint8Array(Array.from(str7, (x) => x.charCodeAt(0))) : str7;
   // i couldn't find any way other than overloading to get this to type nicely.
 }
