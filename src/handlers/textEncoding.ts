@@ -161,7 +161,7 @@ export default class textEncodingHandler implements FormatHandler {
           [0x38, 0x39, 0x2b, 0x2f].includes(inBytes[3]) // UTF-7 technically has several possible BOMs so
         ) {
           text = fromUTF7(inBytes).replace(/^﻿/, "");
-        } else if (hasPrefix(inBytes, [0xf1, 0xbf, 0xf7, 0xbf])) {
+        } else if (hasPrefix(inBytes, [0xf1, 0xbf, 0xb7, 0xbf])) {
           text = decodeUTF8Mod(inBytes.subarray(4));
         } else if (hasPrefix(inBytes, [0xdd, 0x73, 0x66, 0x73])) {
           text = decodeUTFEBCDIC(inBytes.subarray(4));

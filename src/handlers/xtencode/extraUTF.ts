@@ -124,7 +124,7 @@ function U7encode(biginp: bigint, units: number, zta = 0) {
   const numeri = biginp << BigInt(digits * 6 - units * 16);
   let out = "";
   for (let i = digits - 1; i >= 0; i--) out += b64a[Number((numeri >> BigInt(i * 6)) & 63n)];
-  return (zta ? zerout : "") + "+" + out + "-";
+  return "+" + out + "-";
 }
 type NiceU18A = Uint8Array<ArrayBuffer>;
 /**
@@ -267,9 +267,9 @@ function LU85(str: string) {
   for (const char of Array.from(str, (x) => x.codePointAt(0)))
     if (typeof char == "number") {
       if (char < 0xa0) i += 1;
-      else if (char < 0x3ff) i += 2;
-      else if (char < 0x3fff) i += 3;
-      else if (char < 0x3ffff) i += 4;
+      else if (char < 0x400) i += 2;
+      else if (char < 0x4000) i += 3;
+      else if (char < 0x40000) i += 4;
       else i += 5;
     }
   return i;
@@ -295,27 +295,27 @@ export function encodeUTF8Mod(str: string, usebom?: boolean): NiceU18A {
         bu[off++] = char.charCodeAt(0);
         break;
       case 2:
-        [x, y] = ((q) => [q & 32, q >> 5])(char.charCodeAt(0));
+        [x, y] = ((q) => [q & 31, q >> 5])(char.charCodeAt(0));
         bu.set([y | 192, x | 160], off);
         off += 2;
         break;
       case 3:
-        [x, y, z] = ((q) => [q & 32, (q >> 5) & 32, q >> 10])(char.charCodeAt(0));
+        [x, y, z] = ((q) => [q & 31, (q >> 5) & 31, q >> 10])(char.charCodeAt(0));
         bu.set([z | 224, y | 160, x | 160], off);
         off += 3;
         break;
       case 4:
-        [x, y, z, w] = ((q) => [q & 32, (q >> 5) & 32, (q >> 10) & 32, q >> 15])(
+        [x, y, z, w] = ((q) => [q & 31, (q >> 5) & 31, (q >> 10) & 31, q >> 15])(
           Number(char.codePointAt(0)),
         );
         bu.set([w | 240, z | 160, y | 160, x | 160], off);
         off += 4;
         break;
       case 5:
-        [x, y, z, w, r] = ((q) => [q & 32, (q >> 5) & 32, (q >> 10) & 32, (q >> 15) & 32, q >> 20])(
+        [x, y, z, w, r] = ((q) => [q & 31, (q >> 5) & 31, (q >> 10) & 31, (q >> 15) & 31, q >> 20])(
           Number(char.codePointAt(0)),
         );
-        bu.set([r | 248, w | 160, z | 160, y | 160, x | 160]);
+        bu.set([r | 248, w | 160, z | 160, y | 160, x | 160], off);
         off += 5;
         break;
     }
@@ -336,7 +336,7 @@ export function decodeUTF8Mod(bytes: NiceU18A): string {
     itb = (byte & 0xe0) >> 5; // 0xx/100: monobyte, 101: continuation, 110/111: initial
     if (run) {
       if (itb - 5) throw new Error("expected continuation byte");
-      mil += byte << (5 * --run);
+      mil += (byte & 0x1f) << (5 * --run);
       if (!run) {
         res += String.fromCodePoint(mil);
         mil = 0;
@@ -364,9 +364,12 @@ export function decodeUTF8Mod(bytes: NiceU18A): string {
           run = 3;
           mil = (byte & 0x07) << 15;
           continue; // 11110
-        default:
+        case byte & 0x04:
           run = 4;
-          mil = (byte & 0x01) << 20; // 11111
+          mil = (byte & 0x03) << 20; // 111110
+          continue;
+        default:
+          throw new Error("invalid lead byte");
       }
     }
   }
@@ -397,5 +400,6 @@ const toEBCDIC = new Uint8Array([
 ]);
 export const encodeUTFEBCDIC = (str: string, addBOM = false) =>
   Uint8Array.from(encodeUTF8Mod(str, addBOM), (v) => toEBCDIC[v]);
-export const decodeUTFEBCDIC = (bytes: NiceU18A) =>
-  decodeUTF8Mod(bytes.map(toEBCDIC.indexOf.bind(toEBCDIC)));
+const fromEBCDIC = new Uint8Array(256);
+toEBCDIC.forEach((e, i) => (fromEBCDIC[e] = i));
+export const decodeUTFEBCDIC = (bytes: NiceU18A) => decodeUTF8Mod(bytes.map((b) => fromEBCDIC[b]));

@@ -130,7 +130,7 @@ const Formats = {
   TEXT_UTF1: new FormatDefinition("Plain Text (UTF-1)", "UTF-1", "txt", "text/plain; charset=UTF-1", Category.TEXT), // ignore the part where UTF-1 doesn't exist because of how stupid it is
   TEXT_UTF7: new FormatDefinition("Plain Text (UTF-7)", "UTF-7", "txt", "text/plain; charset=UTF-7", Category.TEXT), // more boring than UTF-1 but actually exists
   TEXT_UTF8_MOD: new FormatDefinition("Plain Text (UTF-8-Mod)", "UTF-8-Mod", "txt", "text/plain; charset=UTF-8-Mod", Category.TEXT),
-  TEXT_UTF_EBCDIC: new FormatDefinition("Plain Text (UTF-EBCDIC)", "UTF-EBCDIC", "txt", "text/plain; charset=UTF-ECBDIC", Category.TEXT),
+  TEXT_UTF_EBCDIC: new FormatDefinition("Plain Text (UTF-EBCDIC)", "UTF-EBCDIC", "txt", "text/plain; charset=UTF-EBCDIC", Category.TEXT),
 
   // data
   JSON: new FormatDefinition("JavaScript Object Notation", "json", "json", "application/json", Category.DATA),
