@@ -113,18 +113,18 @@ const b64a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
  * encodes a sequences of UTF-16 code units (packed into a BigInt) into UTF-7 modified Base64
  * @param biginp the input sequence.
  * @param units the amount of UTF-16 code units packed into binp
- * @param zta "zeroes to append"
+ * @param zta zeroes to append, if any
  * @returns +(base64 encoding of sequence)-
  */
 function U7encode(biginp: bigint, units: number, zta = 0) {
   if (biginp < 0) return ""; // es6 (not es2015 because it will release long after 2015) value
-  const zout = "+" + "A".repeat(Math.ceil((zta * 16) / 6)) + "-";
-  if (!biginp && zta) return zout;
+  const zerout = "+" + "A".repeat(Math.ceil((zta * 16) / 6)) + "-";
+  if (!biginp && zta) return zerout;
   const digits = Math.ceil((units * 16) / 6);
   const numeri = biginp << BigInt(digits * 6 - units * 16);
   let out = "";
   for (let i = digits - 1; i >= 0; i--) out += b64a[Number((numeri >> BigInt(i * 6)) & 63n)];
-  return (zta ? zout : "") + "+" + out + "-";
+  return "+" + out + "-";
 }
 type NiceU18A = Uint8Array<ArrayBuffer>;
 /**
@@ -166,15 +166,16 @@ function toUTF7(
   let str7 = "";
   if (c?.withbom && str.charCodeAt(0) != 65279) str7 += U7encode(65279n, 1);
   let abc = -1n,
-    /* oxfmt-ignore */ dieu = 0,
-    zc = 0 /* oxfmt-ignore */,
+    dieu = 0,
+    zc = 0,
     zx = true,
     pm = false;
   for (const char of str) {
     if ((pm = char == "+") || direct.test(char) || (c?.useO && optional.test(char))) {
-      str7 += U7encode(abc, dieu) + (pm ? "+-" : char);
+      str7 += U7encode(abc, dieu, zc) + (pm ? "+-" : char);
       abc = -1n;
       dieu = 0;
+      [zc, zx] = [0, true];
       continue;
     } else {
       if (abc < 0) abc = 0n;
@@ -185,7 +186,7 @@ function toUTF7(
         else zx = false;
     }
   }
-  str7 += U7encode(abc, dieu);
+  str7 += U7encode(abc, dieu, zc);
   return c?.asBytes ? new Uint8Array(Array.from(str7, (x) => x.charCodeAt(0))) : str7;
   // i couldn't find any way other than overloading to get this to type nicely.
 }
@@ -245,3 +246,160 @@ function U7decode(str: string): string {
     res += String.fromCharCode((dcarr[i] << 8) | dcarr[i + 1]);
   return res;
 }
+
+// --- extension: UTF-EBCDIC --- //
+// from: UTR #16 (https://www.unicode.org/reports/tr16/tr16-8.html)
+// exports: encodeUTF8Mod, decodeUTF8Mod, encodeUTFEBCDIC, decodeUTFEBCDIC
+
+// rather than porting normal UTF-8 from ASCII to EBCDIC, UTR #16 defines a modified version, UTF-8-Mod
+// also, "EBCDIC" here is EBCDIC-1047, not EBCDIC-37.
+// UTF-8-Mod is a lot like UTF-8, but with 1 key difference.
+// UTF-8: up to X'7F' with 1 byte, 6 bits per continuation, max 4 bytes
+// UTF-8-Mod: up to X'9F' with 1 byte, 5 bits per continuation, max 5 bytes
+
+/**
+ * UTF-8-Mod length
+ * @param str string
+ * @returns the length as a number
+ */
+function LU85(str: string) {
+  let i = 0;
+  for (const char of Array.from(str, (x) => x.codePointAt(0)))
+    if (typeof char == "number") {
+      if (char < 0xa0) i += 1;
+      else if (char < 0x400) i += 2;
+      else if (char < 0x4000) i += 3;
+      else if (char < 0x40000) i += 4;
+      else i += 5;
+    }
+  return i;
+}
+
+/**
+ * encode a string in UTF-8-Mod
+ * @param str input string
+ * @param usebom whether to add a bom
+ * @returns it encoded as UTF-8-Mod bytes
+ */
+export function encodeUTF8Mod(str: string, usebom?: boolean): NiceU18A {
+  const bu = new Uint8Array(LU85(str) + (usebom ? 4 : 0));
+  let off = 0;
+  if (usebom) {
+    bu.set([0xf1, 0xbf, 0xb7, 0xbf], off);
+    off += 4;
+  }
+  let x, y, z, w, r: number;
+  for (const char of str)
+    switch (LU85(char)) {
+      case 1:
+        bu[off++] = char.charCodeAt(0);
+        break;
+      case 2:
+        [x, y] = ((q) => [q & 31, q >> 5])(char.charCodeAt(0));
+        bu.set([y | 192, x | 160], off);
+        off += 2;
+        break;
+      case 3:
+        [x, y, z] = ((q) => [q & 31, (q >> 5) & 31, q >> 10])(char.charCodeAt(0));
+        bu.set([z | 224, y | 160, x | 160], off);
+        off += 3;
+        break;
+      case 4:
+        [x, y, z, w] = ((q) => [q & 31, (q >> 5) & 31, (q >> 10) & 31, q >> 15])(
+          Number(char.codePointAt(0)),
+        );
+        bu.set([w | 240, z | 160, y | 160, x | 160], off);
+        off += 4;
+        break;
+      case 5:
+        [x, y, z, w, r] = ((q) => [q & 31, (q >> 5) & 31, (q >> 10) & 31, (q >> 15) & 31, q >> 20])(
+          Number(char.codePointAt(0)),
+        );
+        bu.set([r | 248, w | 160, z | 160, y | 160, x | 160], off);
+        off += 5;
+        break;
+    }
+  return bu;
+}
+
+/**
+ * decode a UTF-8-Mod sequence
+ * @param bytes input sequence as bytes
+ * @returns decoded string
+ * @throws Error if the sequence is malformed
+ */
+export function decodeUTF8Mod(bytes: NiceU18A): string {
+  let [run, mil] = [0, 0],
+    res = "",
+    itb = 0;
+  for (const byte of bytes) {
+    itb = (byte & 0xe0) >> 5; // 0xx/100: monobyte, 101: continuation, 110/111: initial
+    if (run) {
+      if (itb - 5) throw new Error("expected continuation byte");
+      mil += (byte & 0x1f) << (5 * --run);
+      if (!run) {
+        res += String.fromCodePoint(mil);
+        mil = 0;
+      } // if run dropped to 0
+    } else {
+      if (itb == 5) throw new Error("unexpected continuation byte");
+      if (mil) {
+        res += String.fromCodePoint(mil);
+        mil = 0;
+      } // check for residual mil
+      if (itb <= 4) {
+        res += String.fromCharCode(byte);
+        continue;
+      } // monobytes
+      switch (0) {
+        case byte & 0x20:
+          run = 1;
+          mil = (byte & 0x1f) << 5;
+          continue; // 110
+        case byte & 0x10:
+          run = 2;
+          mil = (byte & 0x0f) << 10;
+          continue; // 1110
+        case byte & 0x08:
+          run = 3;
+          mil = (byte & 0x07) << 15;
+          continue; // 11110
+        case byte & 0x04:
+          run = 4;
+          mil = (byte & 0x03) << 20; // 111110
+          continue;
+        default:
+          throw new Error("invalid lead byte");
+      }
+    }
+  }
+  if (run) throw new Error("expected continuation byte"); // premature truncation
+  if (mil) {
+    res += String.fromCodePoint(mil);
+  }
+  return res;
+}
+// oxfmt-ignore
+const toEBCDIC = new Uint8Array([
+  0,1,2,3,0x37,0x2d,0x2e,0x2f,0x16,0x05,0x15,11,12,13,14,15,
+  16,17,18,19,0x3c,0x3d,0x32,0x26,24,25,0x3f,0x27,28,29,30,31,
+  0x40,0x5a,0x7f,0x7b,0x5b,0x6c,0x50,0x7d,0x4d,0x5d,0x5c,0x4e,0x6b,0x60,0x4b,0x61,
+  240,241,242,243,244,245,246,247,248,249,0x7a,0x5e,0x4c,0x7e,0x6e,0x6f,
+  0x7c,193,194,195,196,197,198,199,200,201,209,210,211,212,213,214,
+  215,216,217,226,227,228,229,230,231,232,233,0xad,0xe0,0xbd,0x5f,0x6d,
+  0x79,129,130,131,132,133,134,135,136,137,145,146,147,148,149,150,
+  151,152,153,162,163,164,165,166,167,168,169,0xc0,0x4f,0xd0,0xa1,0x07,
+  32,33,34,35,36,37,0x06,0x17,40,41,42,43,44,0x09,0x0a,0x1b,
+  0x30,0x31,0x1a,51,52,53,54,0x08,56,57,58,59,0x04,0x14,0x3e,-1,
+  65,66,67,68,69,70,71,72,73,74,81,82,83,84,85,86,
+  87,88,89,98,99,100,101,102,103,104,105,106,112,113,114,115,
+  116,117,118,119,120,0x80,138,139,140,141,142,143,0x90,154,155,156,
+  157,158,159,0xa0,170,171,172,174,175,176,177,178,179,180,181,182,
+  183,184,185,186,187,188,190,191,202,203,204,205,206,207,218,219,
+  220,221,222,223,0xe1,234,235,236,237,238,239,250,251,252,253,254
+]);
+export const encodeUTFEBCDIC = (str: string, addBOM = false) =>
+  Uint8Array.from(encodeUTF8Mod(str, addBOM), (v) => toEBCDIC[v]);
+const fromEBCDIC = new Uint8Array(256);
+toEBCDIC.forEach((e, i) => (fromEBCDIC[e] = i));
+export const decodeUTFEBCDIC = (bytes: NiceU18A) => decodeUTF8Mod(bytes.map((b) => fromEBCDIC[b]));

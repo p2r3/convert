@@ -2,6 +2,7 @@ import Formats from "src/Formats.ts";
 import type { FormatHandler, FileData, FileFormat } from "../FormatHandler.ts";
 import { decode, encode } from "src/common/index.ts";
 import { toUTF1, fromUTF1, toUTF7, fromUTF7 } from "./xtencode/extraUTF.ts";
+/* oxfmt-ignore */ import { encodeUTF8Mod, decodeUTF8Mod, encodeUTFEBCDIC, decodeUTFEBCDIC } from "./xtencode/extraUTF.ts";
 
 function hasPrefix(bytes: Uint8Array, prefix: number[]) {
   if (bytes.length < prefix.length) return false;
@@ -103,7 +104,9 @@ export default class textEncodingHandler implements FormatHandler {
     Formats.TEXT_UTF32LE.builder("utf32le").lossless().fromTo(),
     Formats.TEXT_UTF32BE.builder("utf32be").lossless().fromTo(),
     Formats.TEXT_UTF1.builder("utf1").lossless().fromTo(),
-    Formats.TEXT_UTF7.builder("utf7").lossless().fromTo(), // because this technically encodes utf-16, i may make LE/BE versions later -- bas
+    Formats.TEXT_UTF7.builder("utf7").lossless().fromTo(),
+    Formats.TEXT_UTF8_MOD.builder("utf8Mod").lossless().fromTo(),
+    Formats.TEXT_UTF_EBCDIC.builder("utfebcdic").lossless().fromTo(),
   ];
   public ready = false;
 
@@ -135,6 +138,10 @@ export default class textEncodingHandler implements FormatHandler {
         text = fromUTF1(inBytes);
       } else if (inf == "utf7") {
         text = fromUTF7(inBytes);
+      } else if (inf == "utf8Mod") {
+        text = decodeUTF8Mod(inBytes);
+      } else if (inf == "utfebcdic") {
+        text = decodeUTFEBCDIC(inBytes);
       } else {
         // Try BOM detection
         if (hasPrefix(inBytes, [0xef, 0xbb, 0xbf])) {
@@ -154,13 +161,17 @@ export default class textEncodingHandler implements FormatHandler {
           [0x38, 0x39, 0x2b, 0x2f].includes(inBytes[3]) // UTF-7 technically has several possible BOMs so
         ) {
           text = fromUTF7(inBytes).replace(/^﻿/, "");
+        } else if (hasPrefix(inBytes, [0xf1, 0xbf, 0xb7, 0xbf])) {
+          text = decodeUTF8Mod(inBytes.subarray(4));
+        } else if (hasPrefix(inBytes, [0xdd, 0x73, 0x66, 0x73])) {
+          text = decodeUTFEBCDIC(inBytes.subarray(4));
         } else {
           // default to utf-8
           text = decodeUsingTextDecoder(inBytes, "utf-8");
         }
       }
 
-      if (text.startsWith("\uFEFF")) text = text.slice(1);
+      if (text.startsWith("\uFEFF")) text = text.slice(1); // not sure if we need it said this way considering how utf-7 was handled
 
       // Now encode to output format
       const outf = (outputFormat && outputFormat.internal) || "utf8NB";
@@ -197,6 +208,10 @@ export default class textEncodingHandler implements FormatHandler {
         outBytes = toUTF1(text);
       } else if (outf == "utf7") {
         outBytes = toUTF7(text, { asBytes: true });
+      } else if (outf == "utf8Mod") {
+        outBytes = encodeUTF8Mod(text);
+      } else if (outf == "utfebcdic") {
+        outBytes = encodeUTFEBCDIC(text);
       } else {
         outBytes = encode(text);
       }
