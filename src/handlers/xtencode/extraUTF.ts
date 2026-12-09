@@ -246,3 +246,67 @@ function U7decode(str: string): string {
     res += String.fromCharCode((dcarr[i] << 8) | dcarr[i + 1]);
   return res;
 }
+
+// --- extension: UTF-EBCDIC --- //
+// from: UTR #16 (https://www.unicode.org/reports/tr16/tr16-8.html)
+// exports: encodeUTF8Mod, decodeUTF8Mod, encodeUTFEBCDIC, decodeUTFEBCDIC
+
+// rather than porting normal UTF-8 from ASCII to EBCDIC, UTR #16 defines a modified version, UTF-8-Mod
+// also, "EBCDIC" here is EBCDIC-1047, not EBCDIC-37.
+// UTF-8-Mod is a lot like UTF-8, but with 1 key difference.
+// UTF-8: up to X'7F' with 1 byte, 6 bits per continuation, max 4 bytes
+// UTF-8-Mod: up to X'9F' with 1 byte, 5 bits per continuation, max 5 bytes
+
+function LU85(str: string) {
+  let i = 0;
+  for (const char of Array.from(str, (x) => x.codePointAt(0)))
+    if (typeof char == "number") {
+      if (char < 0xa0) i += 1;
+      else if (char < 0x3ff) i += 2;
+      else if (char < 0x3fff) i += 3;
+      else if (char < 0x3ffff) i += 4;
+      else i += 5;
+    }
+  return i;
+}
+
+export function encodeUTF8Mod(str: string, usebom?: boolean): NiceU18A {
+  const bu = new Uint8Array(LU85(str) + (usebom ? 4 : 0));
+  let off = 0;
+  if (usebom) {
+    bu.set([0xf1, 0xbf, 0xb7, 0xbf], off);
+    off += 4;
+  }
+  let x, y, z, w, r: number;
+  for (const char of str)
+    switch (LU85(char)) {
+      case 1:
+        bu[off++] = char.charCodeAt(0);
+        break;
+      case 2:
+        [x, y] = ((q) => [q & 32, q >> 5])(char.charCodeAt(0));
+        bu.set([y | 192, x | 160], off);
+        off += 2;
+        break;
+      case 3:
+        [x, y, z] = ((q) => [q & 32, (q >> 5) & 32, q >> 10])(char.charCodeAt(0));
+        bu.set([z | 224, y | 160, x | 160], off);
+        off += 3;
+        break;
+      case 4:
+        [x, y, z, w] = ((q) => [q & 32, (q >> 5) & 32, (q >> 10) & 32, q >> 15])(
+          Number(char.codePointAt(0)),
+        );
+        bu.set([w | 240, z | 160, y | 160, x | 160], off);
+        off += 4;
+        break;
+      case 5:
+        [x, y, z, w, r] = ((q) => [q & 32, (q >> 5) & 32, (q >> 10) & 32, (q >> 15) & 32, q >> 20])(
+          Number(char.codePointAt(0)),
+        );
+        bu.set([r | 248, w | 160, z | 160, y | 160, x | 160]);
+        off += 5;
+        break;
+    }
+  return bu;
+}
