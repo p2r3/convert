@@ -257,6 +257,11 @@ function U7decode(str: string): string {
 // UTF-8: up to X'7F' with 1 byte, 6 bits per continuation, max 4 bytes
 // UTF-8-Mod: up to X'9F' with 1 byte, 5 bits per continuation, max 5 bytes
 
+/**
+ * UTF-8-Mod length
+ * @param str string
+ * @returns the length as a number
+ */
 function LU85(str: string) {
   let i = 0;
   for (const char of Array.from(str, (x) => x.codePointAt(0)))
@@ -270,6 +275,12 @@ function LU85(str: string) {
   return i;
 }
 
+/**
+ * encode a string in UTF-8-Mod
+ * @param str input string
+ * @param usebom whether to add a bom
+ * @returns it encoded as UTF-8-Mod bytes
+ */
 export function encodeUTF8Mod(str: string, usebom?: boolean): NiceU18A {
   const bu = new Uint8Array(LU85(str) + (usebom ? 4 : 0));
   let off = 0;
@@ -309,4 +320,62 @@ export function encodeUTF8Mod(str: string, usebom?: boolean): NiceU18A {
         break;
     }
   return bu;
+}
+
+/**
+ * decode a UTF-8-Mod sequence
+ * @param bytes input sequence as bytes
+ * @returns decoded string
+ * @throws Error if the sequence is malformed
+ */
+export function decodeUTF8Mod(bytes: NiceU18A): string {
+  // prettier-ignore-start
+  let run = 0,
+    mil = 0,
+    res = "",
+    itb = 0;
+  // prettier-ignore-end
+  for (const byte of bytes) {
+    itb = (byte & 0xe0) >> 5; // 0xx/100: monobyte, 101: continuation, 110/111: initial
+    if (run) {
+      if (itb - 5) throw new Error("expected continuation byte");
+      mil += byte << (5 * --run);
+      if (!run) {
+        res += String.fromCodePoint(mil);
+        mil = 0;
+      } // if run dropped to 0
+    } else {
+      if (itb == 5) throw new Error("unexpected continuation byte");
+      if (mil) {
+        res += String.fromCodePoint(mil);
+        mil = 0;
+      } // check for residual mil
+      if (itb <= 4) {
+        res += String.fromCharCode(byte);
+        continue;
+      } // monobytes
+      switch (0) {
+        case byte & 0x20:
+          run = 1;
+          mil = (byte & 0x1f) << 5;
+          continue; // 110
+        case byte & 0x10:
+          run = 2;
+          mil = (byte & 0x0f) << 10;
+          continue; // 1110
+        case byte & 0x08:
+          run = 3;
+          mil = (byte & 0x07) << 15;
+          continue; // 11110
+        default:
+          run = 4;
+          mil = (byte & 0x01) << 20; // 11111
+      }
+    }
+  }
+  if (run) throw new Error("expected continuation byte"); // premature truncation
+  if (mil) {
+    res += String.fromCodePoint(mil);
+  }
+  return res;
 }
