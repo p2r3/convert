@@ -578,6 +578,21 @@ class FFmpegHandler implements FormatHandler {
           ctx,
         );
       }
+
+      // GSM spits the same error for stereo so changing channels as well
+      // e.g. GSM encoder: "Sample rate 8000Hz required for GSM, got (example)Hz"
+      const gsmRate = stdout.match(/Sample rate (\d+)Hz required for GSM/);
+      if (gsmRate && !(oldArgs.includes("-ar") && oldArgs.includes("-ac"))) {
+        const newArgs = [...oldArgs];
+        if (!oldArgs.includes("-ar")) {
+          newArgs.push("-ar", gsmRate[1]);
+        }
+        if (!oldArgs.includes("-ac")) {
+          newArgs.push("-ac", "1");
+        }
+        return this.doConvertWithArgs(inputFiles, inputFormat, outputFormat, newArgs, ctx);
+      }
+
       // e.g. AMR encoders: "Only 8000Hz sample rate supported"
       const onlyRate = stdout.match(/Only (\d+)Hz sample rate supported/);
       if (onlyRate && !oldArgs.includes("-ar")) {
