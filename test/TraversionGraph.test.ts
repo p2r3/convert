@@ -53,7 +53,7 @@ test("should find the optimal path from image to audio\n", async () => {
 
 test("should find the optimal path from image to audio in strict graph\n", async () => {
   const graph = new TraversionGraph();
-  graph.init(handlers, true);
+  graph.init(handlers, { strictCategories: true });
 
   const paths = graph.searchPath(
     new ConvertPathNode(

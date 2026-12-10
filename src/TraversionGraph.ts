@@ -18,6 +18,15 @@ export interface CostEntry {
 
 const sumCosts = (costs: CostEntry[]) => costs.reduce((sum, entry) => sum + entry.cost, 0);
 
+export interface GraphInitOptions {
+  /** If true, the algorithm will apply category change costs more strictly, even when formats share categories. This can lead to more accurate pathfinding at the cost of potentially longer paths and increased search time. If false, category change costs will only be applied when formats do not share any categories, allowing for more flexible pathfinding that may yield shorter paths but with less nuanced cost calculations. */
+  strictCategories?: boolean;
+  /** Bytes each handler downloads on first use, from handler-sizes.json. */
+  handlerSizes?: Record<string, number>;
+  /** Weigh each handler's download size much more heavily. */
+  dataSaver?: boolean;
+}
+
 export interface SearchPathOptions {
   simpleMode?: boolean;
   isCancelled?: () => boolean | Promise<boolean>;
@@ -58,6 +67,8 @@ const DEFAULT_CATEGORY_CHANGE_COST: number = 0.6; // Default cost for category c
 const LOSSY_COST_MULTIPLIER: number = 1.4; // Cost multiplier for lossy conversions. Higher values will make the algorithm prefer lossless conversions more strongly.
 const SPECIFICITY_COST: number = 0.05; // Cost per step × log2(formats the handler supports). Prefers specific handlers over generic ones.
 const CONNECTIVITY_COST: number = 0.05; // Cost per step × log2(handlers / handlers that read the output). Prefers widely readable intermediates.
+const DOWNLOAD_SIZE_COST: number = 0.005; // Cost per step × MB the handler downloads, measured at build time. Nudges close calls towards smaller handlers.
+const DATA_SAVER_SIZE_COST: number = 0.05; // Replaces DOWNLOAD_SIZE_COST when the data saver setting is on.
 const QUALITY_COST: number = 2; // Cost per step × (1 - handler quality). Quality is set per handler, defaults to 1; above 1 makes a handler cheaper.
 const ANY_OUTPUT_COST: number = 20; // Estimated cost from the ANY node to any other format. The real formats are only known after the step runs, so any known conversion path should win over it.
 const ANY_INPUT_COST: number = 2; // Extra cost for edges into handlers that accept SpecialFormats.ANY. Discourages generic "pack" conversions so the algorithm prefers more specific conversion paths (e.g. rename-then-convert over wrapping a file as-is).
@@ -116,6 +127,8 @@ export class TraversionGraph {
   private handlerByName = new Map<string, HandlerDefinition>();
   private formatCountByHandler = new Map<string, number>();
   private readersByFormat = new Map<string, number>();
+  private handlerSizes: Record<string, number> = {};
+  private dataSaver = false;
   private handlerPairs = new Map<string, Set<string>>();
   private incomingEdges: number[][] = [];
   private edgeCostCache = new Map<string, number[]>();
@@ -214,10 +227,14 @@ export class TraversionGraph {
 
   /**
    * Initializes the traversion graph based on the handlers. This should be called after all handlers have been registered and their supported formats have been assigned to them. The graph is built by creating nodes for each unique file format and edges for each possible conversion between formats based on the handlers' capabilities.
-   * @param strictCategories If true, the algorithm will apply category change costs more strictly, even when formats share categories. This can lead to more accurate pathfinding at the cost of potentially longer paths and increased search time. If false, category change costs will only be applied when formats do not share any categories, allowing for more flexible pathfinding that may yield shorter paths but with less nuanced cost calculations.
    */
-  public init(handlers: HandlerDefinition[], strictCategories: boolean = false) {
+  public init(
+    handlers: HandlerDefinition[],
+    { strictCategories = false, handlerSizes = {}, dataSaver = false }: GraphInitOptions = {},
+  ) {
     this.handlers = handlers;
+    this.handlerSizes = handlerSizes;
+    this.dataSaver = dataSaver;
     this.nodes.length = 0;
     this.edges.length = 0;
     this.edgeCostCache.clear();
@@ -414,6 +431,16 @@ export class TraversionGraph {
     const quality = this.handlerByName.get(handler)?.quality ?? 1;
     if (quality !== 1) {
       costs.push({ reason: `Quality (${quality})`, cost: QUALITY_COST * (1 - quality) });
+    }
+
+    // Prefer handlers that download less, strongly so with data saver on. Sizes come from handler-sizes.json, built by vite.
+    const bytes = this.handlerSizes[handler];
+    if (bytes) {
+      const mb = bytes / 1_000_000;
+      costs.push({
+        reason: `Download size (${mb.toFixed(1)} MB)`,
+        cost: (this.dataSaver ? DATA_SAVER_SIZE_COST : DOWNLOAD_SIZE_COST) * mb,
+      });
     }
 
     // Prefer outputs that many handlers can read. ANY is priced by ANY_OUTPUT_COST instead.

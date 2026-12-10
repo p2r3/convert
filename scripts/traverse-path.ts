@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 const CACHE_FILE = join(process.cwd(), "dist/cache.json");
 
-const args = Bun.argv.slice(2).filter((arg) => arg !== "--breakdown");
+const args = Bun.argv.slice(2).filter((arg) => !arg.startsWith("--"));
 const breakdown = Bun.argv.includes("--breakdown");
 
 if (args.length < 3) {
@@ -18,7 +18,11 @@ if (args.length < 3) {
 
 const handlers: HandlerDefinition[] = await Bun.file(CACHE_FILE).json();
 const traversionGraph = new TraversionGraph();
-traversionGraph.init(handlers);
+const sizesFile = Bun.file(join(process.cwd(), "dist/handler-sizes.json"));
+traversionGraph.init(handlers, {
+  handlerSizes: (await sizesFile.exists()) ? await sizesFile.json() : {},
+  dataSaver: Bun.argv.includes("--data-saver"),
+});
 
 const nodes: ConvertPathNode[] = handlers.flatMap((handler) => {
   if (!handler.supportedFormats) throw new Error(`${handler.name} has no formats`);

@@ -1,6 +1,6 @@
 import { PopupData } from "src/ui";
 import { openPopup } from "src/ui/PopupStore";
-import { Mode, ModeEnum, toggleMode } from "src/ui/ModeStore";
+import { DataSaver, Mode, ModeEnum, toggleMode } from "src/ui/SettingsStore";
 import { desktopUpdater, Update, type UpdateState } from "src/ui/UpdateStore";
 import { Settings } from "lucide-preact";
 import useTooltip from "src/ui/scripts/useTooltip";
@@ -126,6 +126,22 @@ function SettingsMenu() {
             className="settings-switch"
             checked={isAdvanced}
             onChange={toggleMode}
+          />
+        </label>
+
+        <label className="settings-row">
+          <div className="settings-row-text">
+            <span className="settings-row-title">Data saver</span>
+            <span className="settings-row-description">
+              Prefer tools that download less, even if their output is worse.
+            </span>
+          </div>
+          <input
+            type="checkbox"
+            role="switch"
+            className="settings-switch"
+            checked={DataSaver.value}
+            onChange={(ev) => (DataSaver.value = ev.currentTarget.checked)}
           />
         </label>
       </section>

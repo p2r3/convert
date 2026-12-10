@@ -29,7 +29,7 @@ import type { RefObject } from "preact";
 import { formatIdentifier, type FileFormat } from "src/FormatHandler";
 import type { ConversionOption, ConversionOptionsMap } from "src/main";
 import { MATCH_ORDER, type FormatMatch } from "src/detectFormat";
-import { Mode, ModeEnum } from "src/ui/ModeStore";
+import { Mode, ModeEnum } from "src/ui/SettingsStore";
 import FromTo from "src/ui/components/Conversion/FromTo";
 import {
   SelectedCategories,

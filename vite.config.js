@@ -4,6 +4,7 @@ import preact from "@preact/preset-vite";
 import { fileURLToPath } from "node:url";
 import { existsSync } from "node:fs";
 import securityHeaders from "./src/securityHeaders.cjs";
+import handlerSizes from "./scripts/handlerSizes.js";
 
 // optional requirement -> handlers that need it
 const optionalHandlers = {
@@ -57,6 +58,7 @@ export default defineConfig({
   },
   plugins: [
     excludeHandlers,
+    handlerSizes(),
     viteStaticCopy({
       targets: [
         {

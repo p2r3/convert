@@ -7,7 +7,7 @@ import {
   type ConversionOption,
   type ConversionOptionsMap,
 } from "src/main";
-import { Mode, ModeEnum } from "src/ui/ModeStore";
+import { Mode, ModeEnum } from "src/ui/SettingsStore";
 import { getExt, stripExt } from "src/common/index.ts";
 import { formatIdentifier, type FileData } from "src/FormatHandler";
 import { detectFormatMatches } from "src/detectFormat";

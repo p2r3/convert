@@ -14,7 +14,7 @@ import { Converter } from "./Converter.js";
 import ConverterWorker from "./Converter.js?worker";
 import { CurrentPage, LoadingToolsText, Pages } from "./ui/AppState.js";
 import { signal } from "@preact/signals";
-import { Mode, ModeEnum } from "./ui/ModeStore.js";
+import { DataSaver, Mode, ModeEnum } from "./ui/SettingsStore.js";
 import { ProgressStore, relayPortProgress } from "./ui/ProgressStore.js";
 import { detectFormats } from "./detectFormat.js";
 import { SpecialFormats } from "./Formats.js";
@@ -116,6 +116,18 @@ window.printSupportedFormatCache = () => {
   return JSON.stringify(window.handlerDefs, null, 2);
 };
 
+let handlerSizes: Record<string, number> | undefined;
+
+async function initGraph() {
+  if (!handlerSizes) return; // not loaded yet, buildOptionList will init
+  await window.traversionGraph.init(window.handlerDefs, {
+    handlerSizes,
+    dataSaver: DataSaver.value,
+  });
+}
+
+DataSaver.subscribe(() => void initGraph());
+
 async function buildOptionList() {
   ConversionOptions.clear();
 
@@ -134,7 +146,10 @@ async function buildOptionList() {
     }
   }
 
-  await window.traversionGraph.init(window.handlerDefs);
+  handlerSizes = await fetch("handler-sizes.json")
+    .then((r) => (r.ok ? r.json() : {}))
+    .catch(() => ({}));
+  await initGraph();
 
   converterMain.init(window.handlerDefs);
 
