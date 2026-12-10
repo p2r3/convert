@@ -165,7 +165,7 @@ export interface HandlerDefinition {
   readonly abortable?: boolean;
 
   /** How good this handler's output is compared to other handlers doing the same conversion,
-   * from 0 (worst) to 1 (good) to infinity. Defaults to `1`.
+   * lower is worse, higher is better. Defaults to `1`.
    */
   readonly quality?: number;
 }

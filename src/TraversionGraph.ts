@@ -73,6 +73,8 @@ const QUALITY_COST: number = 2; // Cost per step × (1 - handler quality). Quali
 const ANY_OUTPUT_COST: number = 20; // Estimated cost from the ANY node to any other format. The real formats are only known after the step runs, so any known conversion path should win over it.
 const ANY_INPUT_COST: number = 2; // Extra cost for edges into handlers that accept SpecialFormats.ANY. Discourages generic "pack" conversions so the algorithm prefers more specific conversion paths (e.g. rename-then-convert over wrapping a file as-is).
 
+const MIN_STEP_COST: number = 0.05;
+
 const LOG_FREQUENCY = 1000;
 const MAX_QUEUED_PATHS = 15_000_000;
 
@@ -459,6 +461,11 @@ export class TraversionGraph {
         reason: `Lossy ×${LOSSY_COST_MULTIPLIER}`,
         cost: subtotal * LOSSY_COST_MULTIPLIER - subtotal,
       });
+    }
+
+    const total = sumCosts(costs);
+    if (total < MIN_STEP_COST) {
+      costs.push({ reason: "Minimum step cost", cost: MIN_STEP_COST - total });
     }
 
     return costs;
