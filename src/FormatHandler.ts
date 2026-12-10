@@ -3,9 +3,7 @@ import type { HandlerName } from "./handlers/index.js";
 import type { ConvertContext } from "./ui/ProgressStore.js";
 import type { ConvertOptions, FormatOptions } from "./Settings.js";
 
-/**
- * Definition of file format. Contains format defined constants like mime type and names
- */
+/** The basic info of a file format. */
 export interface IFormatDefinition {
   /** Format description (long name) for displaying to the user. */
   name: string;
@@ -22,6 +20,7 @@ export interface IFormatDefinition {
   category: CategoryType[] | CategoryType;
 }
 
+/** A file format, from the perspective of a single handler. */
 export interface FileFormat extends IFormatDefinition {
   /** Whether conversion **from** this format is supported. */
   from: boolean;
@@ -29,7 +28,8 @@ export interface FileFormat extends IFormatDefinition {
   to: boolean;
   /** Format identifier for the handler's internal reference. */
   internal: string;
-  /** (Optional) Whether the format is lossless in this context. Defaults to `false`. */
+  /** (Optional) Whether the format should be preferred to be outputted.
+   * The conversion should be mostly lossless. Defaults to `false`. */
   lossless?: boolean;
   /** (Optional) Conversion options honoured when converting **to** this format.
    * See [src/Settings.ts](src/Settings.ts). The values arrive in `ctx.options`. */
@@ -45,10 +45,7 @@ export const sameFormat = (
   b: IFormatDefinition | null | undefined,
 ) => a?.mime === b?.mime && a?.format === b?.format;
 
-/**
- * Class containing format definition and method used to produce FileFormat
- * that can be supported by handlers.
- */
+/** A file format template with the basic info. */
 export class FormatDefinition implements IFormatDefinition {
   public readonly name: string;
   public readonly format: string;
