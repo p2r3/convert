@@ -163,6 +163,11 @@ export interface HandlerDefinition {
    * Defaults to `false`.
    */
   readonly abortable?: boolean;
+
+  /** How good this handler's output is compared to other handlers doing the same conversion,
+   * from 0 (worst) to 1 (good) to infinity. Defaults to `1`.
+   */
+  readonly quality?: number;
 }
 
 /**
@@ -216,5 +221,6 @@ export function stripHandler(handler: HandlerDefinition): HandlerDefinition {
     supportedFormats: handler.supportedFormats,
     offload: handler.offload,
     abortable: handler.abortable,
+    quality: handler.quality,
   });
 }

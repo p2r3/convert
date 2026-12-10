@@ -58,6 +58,7 @@ const DEFAULT_CATEGORY_CHANGE_COST: number = 0.6; // Default cost for category c
 const LOSSY_COST_MULTIPLIER: number = 1.4; // Cost multiplier for lossy conversions. Higher values will make the algorithm prefer lossless conversions more strongly.
 const SPECIFICITY_COST: number = 0.05; // Cost per step × log2(formats the handler supports). Prefers specific handlers over generic ones.
 const CONNECTIVITY_COST: number = 0.05; // Cost per step × log2(handlers / handlers that read the output). Prefers widely readable intermediates.
+const QUALITY_COST: number = 2; // Cost per step × (1 - handler quality). Quality is set per handler, defaults to 1; above 1 makes a handler cheaper.
 const ANY_OUTPUT_COST: number = 20; // Estimated cost from the ANY node to any other format. The real formats are only known after the step runs, so any known conversion path should win over it.
 const ANY_INPUT_COST: number = 2; // Extra cost for edges into handlers that accept SpecialFormats.ANY. Discourages generic "pack" conversions so the algorithm prefers more specific conversion paths (e.g. rename-then-convert over wrapping a file as-is).
 
@@ -95,7 +96,7 @@ export class TraversionGraph {
     { from: "audio", to: "image", cost: 1 }, // Very lossy
     { from: "video", to: "audio", cost: 1.4 }, // Might be lossy
     { from: "audio", to: "video", cost: 1 }, // Might be lossy
-    { from: "text", to: "image", cost: 0.5 }, // Depends on the content and method, but can be relatively efficient for simple images
+    { from: "text", to: "image", cost: 1.6 }, // Drawn as plain text, loses any layout. Rendering through svg should win when possible
     { from: "image", to: "text", cost: 0.5 }, // Depends on the content and method, but can be relatively efficient for simple images
     { from: "text", to: "audio", cost: 0.6 }, // Somewhat lossy for anything that isn't speakable text
     { from: "document", to: "text", cost: 1 }, // Often very lossy, loses rich formatting
@@ -408,6 +409,12 @@ export class TraversionGraph {
       reason: `Specificity (${formatCount} formats)`,
       cost: SPECIFICITY_COST * Math.log2(formatCount),
     });
+
+    // Avoid handlers marked as lower quality
+    const quality = this.handlerByName.get(handler)?.quality ?? 1;
+    if (quality !== 1) {
+      costs.push({ reason: `Quality (${quality})`, cost: QUALITY_COST * (1 - quality) });
+    }
 
     // Prefer outputs that many handlers can read. ANY is priced by ANY_OUTPUT_COST instead.
     if (to.format.mime !== SpecialFormats.ANY.mime) {

@@ -8,6 +8,7 @@ const SIZE = { width: true, height: true } as const;
 
 class mupdfHandler implements FormatHandler {
   public readonly name = "mupdf";
+  public readonly quality = 0.5;
   // theres 0 ways to query it, so we have this big ass list
   public supportedFormats = [
     Formats.PDF.builder("pdf").fromTo(),
