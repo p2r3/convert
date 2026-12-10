@@ -17,6 +17,7 @@ export class toJsonHandler implements FormatHandler {
     Formats.XML.builder("xml").from(),
     Formats.YML.builder("yaml").from(),
     Formats.JSONL.builder("jsonl").from(),
+    Formats.TSV.builder("tsv").from(),
     Formats.JSON.builder("json")
       .lossless()
       .options({ indent: { ...INDENT, min: 0 } })
@@ -36,12 +37,14 @@ export class toJsonHandler implements FormatHandler {
   ): Promise<FileData[]> {
     return inputFiles.map((file) => {
       const name = changeExt(file.name, "json");
-      const text = decode(file.bytes).trim();
+      const text = decode(file.bytes);
       let object: any;
       switch (inputFormat.mime) {
         case "text/csv":
+        case "text/tab-separated-values":
           ({ data: object } = parse(text, {
             header: true,
+            delimiter: inputFormat.internal === "tsv" ? "\t" : undefined,
             skipEmptyLines: true,
           }));
           break;
@@ -96,6 +99,7 @@ export class fromJsonHandler {
       .options({ indent: { ...INDENT, min: 1 } })
       .to(),
     Formats.JSONL.builder("jsonl").to(),
+    Formats.TSV.builder("tsv").to(),
     Formats.JSON.builder("json").from(),
   ];
 
@@ -114,7 +118,8 @@ export class fromJsonHandler {
       let object = JSON.parse(decode(file.bytes));
       let text = "";
       switch (outputFormat.mime) {
-        case "text/csv": {
+        case "text/csv":
+        case "text/tab-separated-values": {
           // hell
           if (!Array.isArray(object) && object && typeof object === "object") {
             object = Object.entries(object).map(([key, value]) => ({
@@ -136,7 +141,8 @@ export class fromJsonHandler {
               return r;
             });
           const columns = [...new Set<string>(object.flatMap((r: object) => Object.keys(r)))];
-          if (columns.length) text = unparse(object, { columns: columns, header: true });
+          const delimiter = outputFormat.internal === "tsv" ? "\t" : ",";
+          if (columns.length) text = unparse(object, { columns, header: true, delimiter });
           else text = "";
           break;
         }

@@ -75,6 +75,7 @@ const Formats = {
 
   // vector
   SVG: new FormatDefinition("Scalable Vector Graphics", "svg", "svg", "image/svg+xml", [Category.IMAGE, Category.VECTOR, Category.DOCUMENT]),
+  SVGZ: new FormatDefinition("Compressed Scalable Vector Graphics", "svgz", "svgz", "image/svg+xml", Category.ARCHIVE),
   VECTORDRAWABLE: new FormatDefinition("Android Vector Drawable", "vectordrawable", "xml", "application/xml", [Category.IMAGE, Category.VECTOR]),
 
   // video
@@ -144,6 +145,7 @@ const Formats = {
   TOML: new FormatDefinition("Tom's Obvious, Minimal Language", "toml", "toml", "application/toml", Category.DATA),
   INI: new FormatDefinition("Initialization file", "ini", "ini", "text/plain", Category.DATA),
   CSV: new FormatDefinition("Comma Separated Values", "csv", "csv", "text/csv", Category.DATA),
+  TSV: new FormatDefinition("Tab Separated Values", "tsv", "tsv", "text/tab-separated-values", Category.DATA),
   PBF: new FormatDefinition("Protobuf Binary Format", "pbf", "pbf", "application/protobuf", Category.DATA),
   ICS: new FormatDefinition("iCalendar", "ics", "ics", "text/calendar", Category.DATA),
 
@@ -216,6 +218,7 @@ const Formats = {
   // archives
   ZIP: new FormatDefinition("ZIP Archive", "zip", "zip", "application/zip", Category.ARCHIVE),
   TAR: new FormatDefinition("Tape Archive", "tar", "tar", "application/x-tar", Category.ARCHIVE),
+  TAR_ZST: new FormatDefinition("zstd compressed tar archive", "tar.zst", "zst", "application/zstd", Category.ARCHIVE),
   RAR: new FormatDefinition("Rar Archive", "rar", "rar", "application/vnd.rar", Category.ARCHIVE),
   SZ: new FormatDefinition("7z Archive", "7z", "7z", "application/x-7z-compressed", Category.ARCHIVE),
   LZH: new FormatDefinition("LZH/LHA Archive", "lzh", "lzh", "application/x-lzh-compressed", Category.ARCHIVE),
@@ -247,6 +250,18 @@ const Formats = {
   FBX: new FormatDefinition("Autodesk FBX", "fbx", "fbx", "application/vnd.autodesk.fbx", Category.MODEL),
   DAE: new FormatDefinition("COLLADA", "dae", "dae", "model/vnd.collada+xml", Category.MODEL),
   THREEMF: new FormatDefinition("3D Manufacturing Format", "3mf", "3mf", "model/3mf", Category.MODEL),
+  USDZ: new FormatDefinition("Universal Scene Description Package", "usdz", "usdz", "model/vnd.usdz+zip", Category.MODEL),
+  USDA: new FormatDefinition("Universal Scene Description (ASCII)", "usda", "usda", "model/vnd.usda", Category.MODEL),
+  USDC: new FormatDefinition("Universal Scene Description (Binary)", "usdc", "usdc", "model/vnd.usdc", Category.MODEL),
+  USD: new FormatDefinition("Universal Scene Description", "usd", "usd", "model/vnd.usd", Category.MODEL),
+  VRML: new FormatDefinition("Virtual Reality Modeling Language", "vrml", "wrl", "model/vrml", Category.MODEL),
+  THREEDS: new FormatDefinition("Autodesk 3D Studio", "3ds", "3ds", "image/x-3ds", Category.MODEL),
+  AMF: new FormatDefinition("Additive Manufacturing File", "amf", "amf", "application/x-amf", Category.MODEL),
+  KMZ: new FormatDefinition("Google Earth 3D Model", "kmz", "kmz", "application/vnd.google-earth.kmz", Category.MODEL),
+  VOX: new FormatDefinition("MagicaVoxel Model", "vox", "vox", "model/x-vox", Category.MODEL),
+  MD2: new FormatDefinition("Quake II Model", "md2", "md2", "model/x-md2", Category.MODEL),
+  PCD: new FormatDefinition("Point Cloud Data", "pcd", "pcd", "model/x-pcd", Category.MODEL),
+  XYZ: new FormatDefinition("XYZ Point Cloud", "xyz", "xyz", "model/x-xyz", Category.MODEL),
   BBMODEL: new FormatDefinition("Blockbench Project", "bbmodel", "bbmodel", "application/json", Category.MODEL),
 
   // databases

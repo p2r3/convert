@@ -44,6 +44,7 @@ class canvasToBlobHandler implements FormatHandler {
     // decoded natively by every browser, so these skip loading ImageMagick
     Formats.AVIF.builder("avif").from(),
     Formats.ICO.builder("ico").from(),
+    Formats.BMP.builder("bmp").from(),
     Formats.TEXT.builder("text").fromTo(),
   ];
   public ready = false;
