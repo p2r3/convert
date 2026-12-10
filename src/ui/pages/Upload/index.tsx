@@ -10,6 +10,7 @@ import { openPopup } from "src/ui/PopupStore";
 import Logo from "src/ui/components/Logo";
 import HelpButton from "src/ui/components/HelpButton";
 import SettingsButton from "src/ui/components/SettingsButton";
+import BrowserWarningButton from "src/ui/components/BrowserWarningButton";
 import Footer from "src/ui/components/Footer";
 import StyledButton, { ButtonVariant } from "src/ui/components/StyledButton";
 
@@ -140,6 +141,7 @@ export default function UploadPage() {
           >
             <Files size={18} aria-hidden="true" />
           </StyledButton>
+          {formatsReady && <BrowserWarningButton />}
         </div>
       </div>
 

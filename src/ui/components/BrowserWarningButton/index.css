@@ -1,0 +1,13 @@
+.styled-button.browser-warning-button {
+  &,
+  &:enabled:hover,
+  &:enabled:focus-visible {
+    color: #422006;
+    background: #facc15;
+    border-color: #eab308;
+  }
+
+  &:enabled:hover {
+    background: #eab308;
+  }
+}

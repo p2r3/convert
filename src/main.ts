@@ -36,11 +36,8 @@ export function goToUploadHome(): void {
 
 window.handlerDefs = [];
 
-// if we dont have offscreencanvas, dont use workers
-const nativeWorkerCanvas =
-  typeof OffscreenCanvas !== "undefined" &&
-  typeof OffscreenCanvas.prototype.transferToImageBitmap === "function";
-let useWorkers = false;
+/** Whether conversions can run off the main thread. Only known once the graph is ready. */
+export let useWorkers = false;
 
 async function createGraph() {
   let worker: Worker | undefined;
@@ -213,7 +210,7 @@ async function attemptConvertPath(
 
     try {
       const converter =
-        handlerDef.offload !== false && useWorkers && nativeWorkerCanvas
+        handlerDef.offload !== false && useWorkers
           ? (await getOrCreateConversionWorker(handlerDef.name)).converter
           : converterMain;
 
