@@ -218,6 +218,7 @@ const Formats = {
   // archives
   ZIP: new FormatDefinition("ZIP Archive", "zip", "zip", "application/zip", Category.ARCHIVE),
   TAR: new FormatDefinition("Tape Archive", "tar", "tar", "application/x-tar", Category.ARCHIVE),
+  TAR_GZ: new FormatDefinition("gzip compressed tar archive", "tar.gz", "gz", "application/gzip", Category.ARCHIVE),
   TAR_ZST: new FormatDefinition("zstd compressed tar archive", "tar.zst", "zst", "application/zstd", Category.ARCHIVE),
   RAR: new FormatDefinition("Rar Archive", "rar", "rar", "application/vnd.rar", Category.ARCHIVE),
   SZ: new FormatDefinition("7z Archive", "7z", "7z", "application/x-7z-compressed", Category.ARCHIVE),

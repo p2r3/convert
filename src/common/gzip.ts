@@ -1,4 +1,4 @@
-import { Gunzip, gunzipSync, gzipSync } from "fflate";
+import { Gunzip, gunzipSync, gzipSync, type GzipOptions } from "fflate";
 import { ownedBytes } from "./index.ts";
 
 export function isGzip(bytes: Uint8Array): boolean {
@@ -19,11 +19,15 @@ async function pipeBytes(
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-export async function compressGzip(bytes: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
-  if (canStream(globalThis.CompressionStream)) {
+export async function compressGzip(
+  bytes: Uint8Array,
+  level?: number,
+): Promise<Uint8Array<ArrayBuffer>> {
+  if (level === undefined && canStream(globalThis.CompressionStream)) {
     return pipeBytes(bytes, new CompressionStream("gzip"));
   }
-  return gzipSync(bytes);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return gzipSync(bytes, { level: level as GzipOptions["level"] });
 }
 
 export async function decompressGzip(bytes: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
