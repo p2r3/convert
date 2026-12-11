@@ -105,12 +105,18 @@ export function createPortProgressStore(port: MessagePort): IProgressStore {
   /* oxlint-enable typescript/no-unnecessary-type-conversion */
 }
 
-export function relayPortProgress(port: MessagePort, pluginName: string) {
+export function relayPortProgress(
+  port: MessagePort,
+  pluginName: string,
+  stepsDone: number,
+  totalSteps: number,
+) {
   port.addEventListener("message", ({ data }) => {
     if (typeof data !== "object" || data === null || typeof data.message !== "string") return;
-    if (data.type === "progress" && typeof data.percent === "number")
-      ProgressStore.progress(data.message, data.percent);
-    else if (data.type === "log" && (LOG_LEVELS as readonly string[]).includes(data.level))
+    if (data.type === "progress" && Number.isFinite(data.percent)) {
+      const stepPercent = Math.max(0, Math.min(1, data.percent));
+      ProgressStore.progress(data.message, (stepsDone + stepPercent) / totalSteps);
+    } else if (data.type === "log" && (LOG_LEVELS as readonly string[]).includes(data.level))
       ProgressStore.log(data.message, data.level, pluginName, false);
   });
   port.start();

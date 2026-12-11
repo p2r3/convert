@@ -192,6 +192,7 @@ async function attemptConvertPath(
   originalFiles: FileData[],
   path: ConvertPathNode[],
   abort?: AbortSignal,
+  stepsDone = 0,
 ) {
   const pathString = path.map((c) => c.format.format).join(" → ");
 
@@ -216,11 +217,13 @@ async function attemptConvertPath(
     }
   }
 
-  ProgressStore.progress(`Trying ${pathString}...`, 0);
+  // add one more step for anyoutput
+  const openEnded = path.at(-1)!.format.mime === SpecialFormats.ANY.mime;
+  const totalSteps = stepsDone + path.length - 1 + (openEnded ? 1 : 0);
+  ProgressStore.progress(`Trying ${pathString}...`, stepsDone / totalSteps);
 
   let files = originalFiles;
 
-  const totalSteps = path.length - 1;
   for (let i = 0; i < path.length - 1; i++) {
     if (!abort) abort = ProgressStore.controller.signal;
     abort.throwIfAborted();
@@ -231,7 +234,7 @@ async function attemptConvertPath(
     const channel = new MessageChannel();
     const sendAbort = () => channel.port1.postMessage("abort");
     abort.addEventListener("abort", sendAbort, { once: true });
-    relayPortProgress(channel.port1, handlerDef.name);
+    relayPortProgress(channel.port1, handlerDef.name, stepsDone + i, totalSteps);
 
     const { promise: aborter, resolve: resolveAborter } = Promise.withResolvers<"killed">();
 
@@ -260,7 +263,7 @@ async function attemptConvertPath(
           handlerDef,
           [path[i], path[i + 1]],
           comlink.transfer(files, [...new Set([...files].map((file) => file.bytes.buffer))]),
-          { currentStep: i + 1, totalSteps },
+          { currentStep: stepsDone + i + 1, totalSteps },
           comlink.transfer(channel.port2, [channel.port2]),
         ),
         aborter,
@@ -370,6 +373,7 @@ interface SearchContext {
   depth: number;
   settings: ConvertOptions;
   strict: boolean;
+  stepsDone: number;
 }
 
 /**
@@ -407,6 +411,7 @@ async function continueFromAny(
       const rest = await searchAndConvert(group.files, group.node, to, {
         ...search,
         depth: search.depth + 1,
+        stepsDone: search.stepsDone + path.length - 1,
       });
       if (rest) result = { files: rest.files, path: prefix.concat(rest.path.slice(1)) };
     }
@@ -443,7 +448,7 @@ async function searchAndConvert(
   to: ConvertPathNode,
   search: SearchContext,
 ): Promise<{ files: FileData[]; path: ConvertPathNode[] } | null> {
-  const { abort, depth, settings, strict } = search;
+  const { abort, depth, settings, strict, stepsDone } = search;
   const version = FormatListVersion.value;
   const cancel = new MessageChannel();
   const sendCancel = () => cancel.port1.postMessage("abort");
@@ -473,14 +478,14 @@ async function searchAndConvert(
       }
       if (openEnded) {
         // The settings are for the real output, which the rest of the path produces.
-        const attempt = await attemptConvertPath(files, path, abort);
+        const attempt = await attemptConvertPath(files, path, abort, stepsDone);
         if (!attempt) continue;
         const result = await continueFromAny(attempt.files, path, to, search);
         if (result) return result;
         continue;
       }
       const distributed = distributeOptions(path, settings);
-      const attempt = await attemptConvertPath(files, distributed.path, abort);
+      const attempt = await attemptConvertPath(files, distributed.path, abort, stepsDone);
       if (!attempt) continue;
       if (distributed.unsupported.length) {
         ProgressStore.log(
@@ -507,7 +512,7 @@ window.tryConvertByTraversing = async function (
 ) {
   deadEndAttempts = [];
   await window.traversionGraph.clearDeadEndPaths();
-  const search = { abort, depth: 0, settings, strict: false };
+  const search = { abort, depth: 0, settings, strict: false, stepsDone: 0 };
   if (!Object.keys(settings).length) return searchAndConvert(files, from, to, search);
 
   // First only take paths that honour every setting, then settle for whatever converts.

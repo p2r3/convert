@@ -108,10 +108,7 @@ export class Converter {
       ctx.log(
         `Converting ${path[0].format.format} → ${path[1].format.format} using ${this.name} converter`,
       );
-      ctx.progress(
-        `${handlerDef.name}: ${path[0].format.format} → ${path[1].format.format}`,
-        (currentStep - 1) / totalSteps,
-      );
+      ctx.progress(`${handlerDef.name}: ${path[0].format.format} → ${path[1].format.format}`, 0);
 
       let outputFiles = await handler.doConvert(inputFiles, inputFormat, outputFormat, ctx);
 
