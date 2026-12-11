@@ -237,7 +237,7 @@ export default class epubHandler implements FormatHandler {
             const index = currentIndex++;
             if (index >= totalSpineItems) break;
 
-            ctx?.log(`Rendering chapter ${index + 1}/${totalSpineItems}...`);
+            ctx?.log(`Rendering chapter ${index + 1}/${totalSpineItems}...`, "debug");
 
             const item = spineItems[index];
 

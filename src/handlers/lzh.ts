@@ -3,6 +3,7 @@ import { LZHDecoder } from "./lzh/decoder.ts";
 import { LZHEncoder, type LHAFileInput } from "./lzh/encoder.ts";
 import Formats, { SpecialFormats } from "src/Formats.ts";
 import { InitializationError } from "src/errors.ts";
+import type { ConvertContext } from "src/ui/ProgressStore.ts";
 import { extractedParent, filePath, splitPath } from "src/common/path.ts";
 
 /**
@@ -30,6 +31,7 @@ export default class lzhHandler implements FormatHandler {
     inputFiles: FileData[],
     inputFormat: FileFormat,
     outputFormat: FileFormat,
+    ctx?: ConvertContext,
   ): Promise<FileData[]> {
     if (!this.ready) {
       throw new InitializationError("Handler not initialized.");
@@ -40,7 +42,9 @@ export default class lzhHandler implements FormatHandler {
       for (const inputFile of inputFiles) {
         const parent = extractedParent(inputFile, inputFiles.length > 1);
         const decoder = new LZHDecoder(inputFile.bytes);
-        for (const file of decoder.extractAll()) {
+        for (const file of decoder.extractAll((message) =>
+          ctx?.log(`${inputFile.name}: ${message}`, "warn"),
+        )) {
           // Skip directory entries
           if (file.method === "-lhd-" || file.filename.endsWith("/")) continue;
           outputFiles.push({ ...splitPath(file.filename, parent), bytes: file.data });

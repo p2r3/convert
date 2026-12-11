@@ -3,6 +3,7 @@ import type { FileData, FileFormat, FormatHandler } from "../FormatHandler.ts";
 import Formats from "src/Formats.ts";
 import { InitializationError } from "src/errors.ts";
 import { changeExt } from "src/common/index.ts";
+import type { ConvertContext } from "src/ui/ProgressStore.ts";
 import { canvasToBlob, createCanvas, type CanvasBundle } from "src/common/canvas.ts";
 
 class otaHandler implements FormatHandler {
@@ -25,6 +26,7 @@ class otaHandler implements FormatHandler {
     inputFiles: FileData[],
     inputFormat: FileFormat,
     outputFormat: FileFormat,
+    ctx?: ConvertContext,
   ): Promise<FileData[]> {
     const outputFiles: FileData[] = [];
 
@@ -98,7 +100,7 @@ class otaHandler implements FormatHandler {
         canvasCtx.drawImage(image, 0, 0, canvas.width, canvas.height);
 
         const pixels = canvasCtx.getImageData(0, 0, canvas.width, canvas.height);
-        console.log(pixels.data);
+        ctx?.log(`Pixels: ${pixels.data.length} values`, "debug");
 
         // Start writing our .otb file, first with the header
         writer_array.push(0, canvas.width, canvas.height, 1);
@@ -116,7 +118,7 @@ class otaHandler implements FormatHandler {
             bits.push("1");
           }
         }
-        console.log(bits);
+        ctx?.log(`Bits: ${bits.length} values`, "debug");
 
         // Pad bits
         while (bits.length % 8 !== 0) {

@@ -10,7 +10,7 @@ import { CurrentPage, Pages } from "./AppState";
 import "./components/StyledButton/index.css";
 export { CurrentPage, LoadingToolsText, Pages, PopupData } from "./AppState";
 
-console.log("Rendering UI");
+console.debug("Rendering UI");
 
 function App() {
   return (

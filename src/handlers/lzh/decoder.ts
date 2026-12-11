@@ -6,7 +6,7 @@ import { decode } from "src/common/index.ts";
  * Based on the LHA archive format specification
  */
 
-import { EOFError } from "src/errors.ts";
+import { BadMagicError, EOFError } from "src/errors.ts";
 
 export interface LHAFile {
   filename: string;
@@ -75,9 +75,10 @@ export class LZHDecoder {
   }
 
   /**
-   * Parse LHA archive and extract all files
+   * Parse LHA archive and extract all files. If the archive is damaged, returns the files before
+   * the damage and reports it through `warn`, or throws if there are none.
    */
-  public extractAll(): LHAFile[] {
+  public extractAll(warn?: (message: string) => void): LHAFile[] {
     const files: LHAFile[] = [];
 
     while (this.offset < this.data.length) {
@@ -86,7 +87,9 @@ export class LZHDecoder {
         if (!file) break;
         files.push(file);
       } catch (e) {
-        console.warn("Error reading header:", e);
+        const damaged = e instanceof EOFError || e instanceof BadMagicError;
+        if (!damaged || !files.length) throw e;
+        warn?.(`Archive is damaged, only got the first ${files.length} file(s): ${e.message}`);
         break;
       }
     }
@@ -100,8 +103,8 @@ export class LZHDecoder {
     }
 
     const headerSize = this.readByte();
-    if (headerSize === 0 || headerSize > 128) {
-      return null; // End of archive or invalid header
+    if (headerSize === 0) {
+      return null; // End of archive
     }
 
     const _headerChecksum = this.readByte();
@@ -111,9 +114,7 @@ export class LZHDecoder {
 
     // Validate method string
     if (!method.startsWith("-lh") && !method.startsWith("-lz") && method !== "-lhd-") {
-      console.warn(`Unknown compression method: ${method}`);
-      // Try to skip this entry
-      return null;
+      throw new BadMagicError("Invalid LZH entry header.");
     }
 
     // Read compressed size
@@ -123,9 +124,8 @@ export class LZHDecoder {
     const originalSize = this.readDWord();
 
     // Sanity check sizes
-    if (compressedSize > this.data.length || originalSize > 100 * 1024 * 1024) {
-      console.warn(`Suspicious file sizes: compressed=${compressedSize}, original=${originalSize}`);
-      return null;
+    if (originalSize > 100 * 1024 * 1024) {
+      throw new Error(`LZH entry is too large (${originalSize} bytes).`);
     }
 
     // Read timestamp (MS-DOS format)
@@ -172,10 +172,9 @@ export class LZHDecoder {
 
     // Read compressed data
     if (this.offset + compressedSize > this.data.length) {
-      console.warn(
+      throw new EOFError(
         `Compressed data extends beyond file bounds: need ${compressedSize} bytes, only ${this.data.length - this.offset} available`,
       );
-      return null;
     }
 
     const compressedData = this.readBytes(compressedSize);
@@ -201,8 +200,7 @@ export class LZHDecoder {
       // Directory entry
       decompressedData = new Uint8Array(0);
     } else {
-      console.warn(`Unsupported compression method: ${method}`);
-      decompressedData = compressedData; // Return as-is
+      throw new Error(`Unsupported LZH compression method: ${method}`);
     }
 
     // Sanitize filename to ensure it's valid UTF-8 without null bytes

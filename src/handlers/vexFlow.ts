@@ -4,6 +4,7 @@ import { Document } from "linkedom/worker";
 import { WorkerDOMParser } from "src/common/dom.ts";
 import type { FileData, FileFormat, FormatHandler } from "../FormatHandler.ts";
 import Formats from "src/Formats.ts";
+import type { ConvertContext } from "src/ui/ProgressStore.ts";
 import { buildMidi, addNote } from "./midi/midifilelib.js";
 import bravuraUrl from "@vexflow-fonts/bravura/bravura.woff2?url";
 import academicoUrl from "@vexflow-fonts/academico/academico.woff2?url";
@@ -76,10 +77,12 @@ class vexFlowHandler implements FormatHandler {
         await VexFlow.Font.load("Bravura", bravuraUrl);
         await VexFlow.Font.load("Academico", academicoUrl);
         vexFlowHandler.fontsLoaded = true;
-        console.log("VexFlow fonts loaded successfully");
+        // oxlint-disable-next-line eslint/no-console -- init has no ctx
+        console.debug("VexFlow fonts loaded successfully");
       } catch (e) {
+        // oxlint-disable-next-line eslint/no-console -- init has no ctx
         console.warn("Error loading VexFlow fonts:", e);
-        // Try to continue anyway
+        // Try to continue anyway, doConvert retries
       }
     }
 
@@ -89,7 +92,7 @@ class vexFlowHandler implements FormatHandler {
   /**
    * Convert MusicXML to MIDI event table
    */
-  private musicXMLToMidiEvents(xmlString: string): any[] {
+  private musicXMLToMidiEvents(xmlString: string, ctx?: ConvertContext): any[] {
     const parser = new DOMParser();
     const doc = parser.parseFromString(xmlString, "application/xml");
 
@@ -104,11 +107,12 @@ class vexFlowHandler implements FormatHandler {
     const scoreTimewise = doc.querySelector("score-timewise");
 
     if (!scorePartwise && !scoreTimewise) {
-      console.error("XML structure:", doc.documentElement?.tagName);
+      ctx?.log(`XML structure: ${doc.documentElement?.tagName}`, "debug");
       throw new Error("Invalid MusicXML: missing score-partwise or score-timewise element");
     }
 
     const events: any[] = [];
+    let skippedNotes = 0;
     const ticksPerBeat = 480; // Standard MIDI resolution
     let currentTempo = 120; // Default BPM
 
@@ -121,8 +125,7 @@ class vexFlowHandler implements FormatHandler {
     }
     const divisions = divisionsEl ? parseInt(divisionsEl.textContent || "1") : 1;
     const ticksPerDivision = ticksPerBeat / divisions;
-
-    console.log(`MusicXML: divisions=${divisions}, ticksPerDivision=${ticksPerDivision}`);
+    ctx?.log(`MusicXML: divisions=${divisions}, ticksPerDivision=${ticksPerDivision}`, "debug");
 
     // Parse tempo from sound or direction elements
     const soundEl = doc.querySelector("sound[tempo]");
@@ -130,7 +133,7 @@ class vexFlowHandler implements FormatHandler {
       const tempoStr = soundEl.getAttribute("tempo");
       if (tempoStr) {
         currentTempo = parseFloat(tempoStr);
-        console.log(`Found tempo: ${currentTempo} BPM`);
+        ctx?.log(`Found tempo: ${currentTempo} BPM`, "debug");
       }
     }
 
@@ -140,8 +143,7 @@ class vexFlowHandler implements FormatHandler {
       : scoreTimewise
         ? scoreTimewise.querySelectorAll(":scope > part")
         : [];
-
-    console.log(`Found ${parts.length} part(s) in MusicXML`);
+    ctx?.log(`Found ${parts.length} part(s) in MusicXML`, "debug");
 
     if (parts.length === 0) {
       throw new Error(
@@ -168,7 +170,7 @@ class vexFlowHandler implements FormatHandler {
       }
 
       const measures = part.querySelectorAll("measure");
-      console.log(`Part ${partIndex}: ${measures.length} measure(s)`);
+      ctx?.log(`Part ${partIndex}: ${measures.length} measure(s)`, "debug");
 
       let lastNoteStartTick = 0;
 
@@ -211,17 +213,13 @@ class vexFlowHandler implements FormatHandler {
 
                 // Validate MIDI note is in valid range (21-108 for standard piano)
                 if (midiNote < 0 || midiNote > 127) {
-                  console.warn(
-                    `Invalid MIDI note ${midiNote} (${step}${octave}${alter}), skipping`,
-                  );
+                  skippedNotes++;
                   return;
                 }
 
                 // Skip extremely low notes that might be parsing errors
                 if (midiNote < 21) {
-                  console.warn(
-                    `Suspiciously low MIDI note ${midiNote} (${step}${octave}), skipping`,
-                  );
+                  skippedNotes++;
                   return;
                 }
 
@@ -246,7 +244,9 @@ class vexFlowHandler implements FormatHandler {
       });
     });
 
-    console.log(`Generated ${events.length} events before initTrack`);
+    ctx?.log(`Generated ${events.length} events before initTrack`, "debug");
+    if (skippedNotes)
+      ctx?.log(`Skipped ${skippedNotes} note(s) that are too low or too high.`, "warn");
 
     // Important: Don't call initTrack - we'll manually create the header
     // to ensure proper format 0 MIDI file structure
@@ -275,11 +275,11 @@ class vexFlowHandler implements FormatHandler {
       },
     );
 
-    console.log(`Final event count: ${events.length}`);
-    console.log(
+    ctx?.log(`Final event count: ${events.length}`, "debug");
+    ctx?.log(
       `Note events: ${events.filter((e) => e.type === "note_on" || e.type === "note_off").length}`,
+      "debug",
     );
-
     return events;
   }
 
@@ -287,6 +287,7 @@ class vexFlowHandler implements FormatHandler {
     inputFiles: FileData[],
     inputFormat: FileFormat,
     outputFormat: FileFormat,
+    ctx?: ConvertContext,
   ): Promise<FileData[]> {
     if (inputFormat.internal !== "musicxml" && inputFormat.internal !== "mxl") {
       throw new TypeError(
@@ -302,142 +303,140 @@ class vexFlowHandler implements FormatHandler {
     const outputFiles: FileData[] = [];
 
     for (const inputFile of inputFiles) {
-      try {
-        // Get the MusicXML string
-        let xmlString: string;
+      // Get the MusicXML string
+      let xmlString: string;
 
-        if (inputFormat.internal === "mxl" || inputFile.name.toLowerCase().endsWith(".mxl")) {
-          // MXL format (compressed) - need to decompress
-          const JSZip = (await import("jszip")).default;
-          const zip = new JSZip();
-          await zip.loadAsync(inputFile.bytes);
+      if (inputFormat.internal === "mxl" || inputFile.name.toLowerCase().endsWith(".mxl")) {
+        // MXL format (compressed) - need to decompress
+        const JSZip = (await import("jszip")).default;
+        const zip = new JSZip();
+        await zip.loadAsync(inputFile.bytes);
+        ctx?.log(`MXL files: ${Object.keys(zip.files).join(", ")}`, "debug");
 
-          console.log("MXL files:", Object.keys(zip.files));
+        // Find the main MusicXML file (usually in rootfiles from META-INF/container.xml)
+        let xmlFile = null;
 
-          // Find the main MusicXML file (usually in rootfiles from META-INF/container.xml)
-          let xmlFile = null;
-
-          // First, try to read container.xml
-          const containerFile = zip.file("META-INF/container.xml");
-          if (containerFile) {
-            try {
-              const containerXml = await containerFile.async("string");
-              console.log("Container.xml:", containerXml);
-              const containerDoc = new DOMParser().parseFromString(containerXml, "application/xml");
-              const rootfileEl = containerDoc.querySelector("rootfile");
-              if (rootfileEl) {
-                const fullPath = rootfileEl.getAttribute("full-path");
-                console.log("Rootfile path from container:", fullPath);
-                if (fullPath) {
-                  const foundFile = zip.file(fullPath);
-                  if (foundFile) {
-                    xmlFile = foundFile;
-                  }
+        // First, try to read container.xml
+        const containerFile = zip.file("META-INF/container.xml");
+        if (containerFile) {
+          try {
+            const containerXml = await containerFile.async("string");
+            ctx?.log(`Container.xml: ${containerXml}`, "debug");
+            const containerDoc = new DOMParser().parseFromString(containerXml, "application/xml");
+            const rootfileEl = containerDoc.querySelector("rootfile");
+            if (rootfileEl) {
+              const fullPath = rootfileEl.getAttribute("full-path");
+              ctx?.log(`Rootfile path from container: ${fullPath}`, "debug");
+              if (fullPath) {
+                const foundFile = zip.file(fullPath);
+                if (foundFile) {
+                  xmlFile = foundFile;
                 }
               }
-            } catch (e) {
-              console.warn("Error reading container.xml:", e);
             }
-          }
-
-          // If no container.xml or it didn't work, look for XML files
-          if (!xmlFile) {
-            const xmlFiles = zip.file(/\.xml$/i);
-            console.log(
-              "Found XML files:",
-              xmlFiles.map((f) => f.name),
+          } catch (e) {
+            ctx?.log(
+              `Could not read container.xml: ${e instanceof Error ? e.message : String(e)}`,
+              "warn",
             );
-            // Skip META-INF files and container.xml
-            xmlFile = xmlFiles.find(
-              (f) => !f.name.includes("META-INF") && !f.name.includes("container.xml"),
-            );
-            if (!xmlFile && xmlFiles.length > 0) {
-              xmlFile = xmlFiles[0];
-            }
           }
-
-          if (!xmlFile) {
-            throw new Error("Could not find MusicXML file in MXL archive");
-          }
-
-          console.log("Using XML file:", xmlFile.name);
-          xmlString = await xmlFile.async("string");
-          console.log("XML content length:", xmlString.length);
-          console.log("XML starts with:", xmlString.substring(0, 200));
-        } else {
-          // Uncompressed MusicXML format
-          xmlString = decode(inputFile.bytes);
         }
 
-        // Handle MIDI output
-        if (outputFormat.internal === "mid") {
-          const events = this.musicXMLToMidiEvents(xmlString);
-
-          // Validate that we have some notes
-          const noteEvents = events.filter((e) => e.type === "note_on" || e.type === "note_off");
-          if (noteEvents.length === 0) {
-            throw new Error("No notes found in MusicXML file");
+        // If no container.xml or it didn't work, look for XML files
+        if (!xmlFile) {
+          const xmlFiles = zip.file(/\.xml$/i);
+          ctx?.log(`Found XML files: ${xmlFiles.map((f) => f.name).join(", ")}`, "debug");
+          // Skip META-INF files and container.xml
+          xmlFile = xmlFiles.find(
+            (f) => !f.name.includes("META-INF") && !f.name.includes("container.xml"),
+          );
+          if (!xmlFile && xmlFiles.length > 0) {
+            xmlFile = xmlFiles[0];
           }
-
-          const midiBytes = buildMidi(events);
-
-          // Validate MIDI header
-          if (
-            midiBytes.length < 14 ||
-            midiBytes[0] !== 0x4d ||
-            midiBytes[1] !== 0x54 ||
-            midiBytes[2] !== 0x68 ||
-            midiBytes[3] !== 0x64
-          ) {
-            throw new Error("Failed to generate valid MIDI file");
-          }
-
-          const name = changeExt(inputFile.name, "mid");
-          outputFiles.push({ bytes: ownedBytes(midiBytes), name });
-          continue;
         }
 
-        // Handle HTML output
-        // Ensure fonts are loaded before rendering
-        if (!vexFlowHandler.fontsLoaded) {
-          await VexFlow.Font.load("Bravura", bravuraUrl);
-          await VexFlow.Font.load("Academico", academicoUrl);
-          vexFlowHandler.fontsLoaded = true;
-        }
-        VexFlow.setFonts("Bravura", "Academico");
-
-        const canvases = renderCanvases(xmlString);
-        if (canvases.length === 0) {
-          throw new Error("Failed to render MusicXML - no canvases generated");
+        if (!xmlFile) {
+          throw new Error("Could not find MusicXML file in MXL archive");
         }
 
-        // Convert canvases to base64 images for embedding in HTML
-        const imageDataPromises = canvases.map(async (canvas) => {
-          const blob = await canvas.convertToBlob({ type: "image/png" });
-          return new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.addEventListener("load", () =>
-              typeof reader.result === "string"
-                ? resolve(reader.result)
-                : reject(new Error("Could not read the image as a data URL.")),
-            );
-            reader.addEventListener("error", () => reject(reader.error));
-            reader.readAsDataURL(blob);
-          });
+        ctx?.log(`Using XML file: ${xmlFile.name}`, "debug");
+        xmlString = await xmlFile.async("string");
+        ctx?.log(`XML content length: ${xmlString.length}`, "debug");
+        ctx?.log(`XML starts with: ${xmlString.substring(0, 200)}`, "debug");
+      } else {
+        // Uncompressed MusicXML format
+        xmlString = decode(inputFile.bytes);
+      }
+
+      // Handle MIDI output
+      if (outputFormat.internal === "mid") {
+        const events = this.musicXMLToMidiEvents(xmlString, ctx);
+
+        // Validate that we have some notes
+        const noteEvents = events.filter((e) => e.type === "note_on" || e.type === "note_off");
+        if (noteEvents.length === 0) {
+          throw new Error("No notes found in MusicXML file");
+        }
+
+        const midiBytes = buildMidi(events);
+
+        // Validate MIDI header
+        if (
+          midiBytes.length < 14 ||
+          midiBytes[0] !== 0x4d ||
+          midiBytes[1] !== 0x54 ||
+          midiBytes[2] !== 0x68 ||
+          midiBytes[3] !== 0x64
+        ) {
+          throw new Error("Failed to generate valid MIDI file");
+        }
+
+        const name = changeExt(inputFile.name, "mid");
+        outputFiles.push({ bytes: ownedBytes(midiBytes), name });
+        continue;
+      }
+
+      // Handle HTML output
+      // Ensure fonts are loaded before rendering
+      if (!vexFlowHandler.fontsLoaded) {
+        await VexFlow.Font.load("Bravura", bravuraUrl);
+        await VexFlow.Font.load("Academico", academicoUrl);
+        vexFlowHandler.fontsLoaded = true;
+      }
+      VexFlow.setFonts("Bravura", "Academico");
+
+      const canvases = renderCanvases(xmlString);
+      if (canvases.length === 0) {
+        throw new Error("Failed to render MusicXML - no canvases generated");
+      }
+
+      // Convert canvases to base64 images for embedding in HTML
+      const imageDataPromises = canvases.map(async (canvas) => {
+        const blob = await canvas.convertToBlob({ type: "image/png" });
+        return new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.addEventListener("load", () =>
+            typeof reader.result === "string"
+              ? resolve(reader.result)
+              : reject(new Error("Could not read the image as a data URL.")),
+          );
+          reader.addEventListener("error", () => reject(reader.error));
+          reader.readAsDataURL(blob);
         });
+      });
 
-        const imageDataUrls = await Promise.all(imageDataPromises);
+      const imageDataUrls = await Promise.all(imageDataPromises);
 
-        // Create HTML with embedded images
-        const imagesHtml = imageDataUrls
-          .map(
-            (dataUrl, idx) =>
-              `<img src="${dataUrl}" alt="Music notation page ${idx + 1}" style="display: block; width: 100%; margin-bottom: 20px;" />`,
-          )
-          .join("\n    ");
+      // Create HTML with embedded images
+      const imagesHtml = imageDataUrls
+        .map(
+          (dataUrl, idx) =>
+            `<img src="${dataUrl}" alt="Music notation page ${idx + 1}" style="display: block; width: 100%; margin-bottom: 20px;" />`,
+        )
+        .join("\n    ");
 
-        // Create a complete HTML document with embedded images
-        const html = `<!DOCTYPE html>
+      // Create a complete HTML document with embedded images
+      const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -471,15 +470,11 @@ class vexFlowHandler implements FormatHandler {
 </body>
 </html>`;
 
-        // Convert HTML to Uint8Array
-        const bytes = encode(html);
-        const name = changeExt(inputFile.name, "html");
+      // Convert HTML to Uint8Array
+      const bytes = encode(html);
+      const name = changeExt(inputFile.name, "html");
 
-        outputFiles.push({ bytes, name });
-      } catch (error) {
-        console.error("Error converting MusicXML to HTML:", error);
-        throw error;
-      }
+      outputFiles.push({ bytes, name });
     }
 
     return outputFiles;

@@ -1,7 +1,7 @@
 import type { FileData, FileFormat, FormatHandler } from "../FormatHandler.ts";
 
 import Formats from "src/Formats.ts";
-import { InitializationError } from "src/errors.ts";
+import { BadMagicError, InitializationError } from "src/errors.ts";
 import { canvasToBlob, createCanvas, type CanvasBundle } from "src/common/canvas.ts";
 
 class xcursorHandler implements FormatHandler {
@@ -53,8 +53,7 @@ class xcursorHandler implements FormatHandler {
         .map((c) => String.fromCharCode(c))
         .join("");
       if (magic !== "Xcur") {
-        console.error("File is not an X11 cursor.");
-        continue;
+        throw new BadMagicError(`${inputFile.name} is not an X11 cursor.`);
       }
 
       // Table of contents

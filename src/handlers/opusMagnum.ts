@@ -1,4 +1,5 @@
 import type { FileData, FileFormat, FormatHandler } from "../FormatHandler.ts";
+import type { ConvertContext } from "src/ui/ProgressStore.ts";
 import Formats from "src/Formats.ts";
 import { changeExt, decode, encode, stripExt } from "src/common/index.ts";
 import { createCanvas, type CanvasBundle } from "src/common/canvas.ts";
@@ -98,7 +99,7 @@ function read_lendian_4(a: number, b: number, c: number, d: number): number {
   return a + b * Math.pow(16, 2) + c * Math.pow(16, 4) + d * Math.pow(16, 6);
 }
 
-function write_lendian_4(x: number): number[] {
+function write_lendian_4(x: number, ctx?: ConvertContext): number[] {
   if (x > 0xffffffff) {
     throw new Error("Error in write_lendian_4: number too big.");
   }
@@ -112,15 +113,13 @@ function write_lendian_4(x: number): number[] {
     num_string = "0" + num_string;
   }
 
-  console.log("write_lendian_4: (" + x + ") (" + num_string + ")");
-
   const array: number[] = [
     parseInt(num_string.substring(6, 8), 16),
     parseInt(num_string.substring(4, 6), 16),
     parseInt(num_string.substring(2, 4), 16),
     parseInt(num_string.substring(0, 2), 16),
   ];
-  console.log("write_lendian_4: " + array);
+  ctx?.log(`write_lendian_4: ${x} (${num_string}) → ${array.join(", ")}`, "debug");
   return array;
 }
 
@@ -158,7 +157,11 @@ function write_twoComplement(input: number): number {
   return output;
 }
 
-function renderMolecule(molecule: OM_Molecule, format: string): Uint8Array<ArrayBuffer> {
+function renderMolecule(
+  molecule: OM_Molecule,
+  format: string,
+  ctx?: ConvertContext,
+): Uint8Array<ArrayBuffer> {
   if (molecule.primes.length === 0) {
     throw "Error, empty molecule.";
   }
@@ -167,7 +170,7 @@ function renderMolecule(molecule: OM_Molecule, format: string): Uint8Array<Array
     let working_bytes: number[] = [];
 
     // Push runlength for primes
-    working_bytes.push(...write_lendian_4(molecule.primes.length));
+    working_bytes.push(...write_lendian_4(molecule.primes.length, ctx));
 
     // Push prime data
     for (let i = 0; i < molecule.primes.length; i++) {
@@ -199,7 +202,7 @@ function renderMolecule(molecule: OM_Molecule, format: string): Uint8Array<Array
     }
 
     // Push runlength for bonds
-    working_bytes.push(...write_lendian_4(molecule.bonds.length));
+    working_bytes.push(...write_lendian_4(molecule.bonds.length, ctx));
 
     // Push bonds data
     for (let i = 0; i < molecule.bonds.length; i++) {
@@ -259,8 +262,7 @@ function renderMolecule(molecule: OM_Molecule, format: string): Uint8Array<Array
       working_bytes.push(molecule.bonds[i].destination_y);
     }
 
-    console.log("working_bytes:");
-    console.log(working_bytes);
+    ctx?.log(`working_bytes: ${working_bytes.length} values`, "debug");
     return new Uint8Array(working_bytes);
   } else if (format === "svg") {
     // Begin building our SVG
@@ -520,6 +522,7 @@ export class opusMagnumMainHandler implements FormatHandler {
     inputFiles: FileData[],
     inputFormat: FileFormat,
     outputFormat: FileFormat,
+    ctx?: ConvertContext,
   ): Promise<FileData[]> {
     const outputFiles: FileData[] = [];
 
@@ -539,7 +542,7 @@ export class opusMagnumMainHandler implements FormatHandler {
         const name_rl = file.bytes[byte_cusror];
         byte_cusror += 1;
         const puzzle_name = decode(file.bytes.subarray(byte_cusror, byte_cusror + name_rl));
-        console.log(puzzle_name);
+        ctx?.log(`Puzzle name: ${puzzle_name}`, "debug");
 
         // Parse reagents data
         byte_cusror += name_rl + 16;
@@ -668,25 +671,22 @@ export class opusMagnumMainHandler implements FormatHandler {
           products.push(working_molecule);
         }
 
-        console.log(
-          "V" +
-            version +
-            " - Remaining file: " +
-            String(file.bytes.subarray(byte_cusror, file.bytes.length)),
+        ctx?.log(
+          `V${version} - Remaining file: ${file.bytes.subarray(byte_cusror).length} values`,
+          "debug",
         );
-        console.log(reagents);
-        console.log(products);
-
+        ctx?.log(`Reagents: ${JSON.stringify(reagents)}`, "debug");
+        ctx?.log(`Products: ${JSON.stringify(products)}`, "debug");
         // Render each molecule as a separate file.
         for (let i = 0; i < reagents.length; i++) {
           outputFiles.push({
-            bytes: renderMolecule(reagents[i], outputFormat.internal),
+            bytes: renderMolecule(reagents[i], outputFormat.internal, ctx),
             name: puzzle_name + "_reagent_" + i + "." + outputFormat.extension,
           });
         }
         for (let i = 0; i < products.length; i++) {
           outputFiles.push({
-            bytes: renderMolecule(products[i], outputFormat.internal),
+            bytes: renderMolecule(products[i], outputFormat.internal, ctx),
             name: puzzle_name + "_product_" + i + "." + outputFormat.extension,
           });
         }
@@ -745,13 +745,12 @@ export class opusMagnumMainHandler implements FormatHandler {
 
         // Push molecule
         outputFiles.push({
-          bytes: renderMolecule(working_molecule, outputFormat.internal),
+          bytes: renderMolecule(working_molecule, outputFormat.internal, ctx),
           name: changeExt(file.name, outputFormat.extension),
         });
       }
     } else if (inputFormat.internal === "molecule" && outputFormat.internal === "puzzle") {
-      console.log("Beginning molecule to puzzle compilation...");
-
+      ctx?.log("Beginning molecule to puzzle compilation...", "debug");
       // Iterate through inputs to see if their names indicate them being reagents or products
       let reagents: Uint8Array[] = [];
       let products: Uint8Array[] = [];
@@ -797,7 +796,7 @@ export class opusMagnumMainHandler implements FormatHandler {
       }
 
       // Find puzzle name
-      console.log("Beginning search for puzzle name...");
+      ctx?.log("Beginning search for puzzle name...", "debug");
       let puzzle_name = inputFiles[0].name.substring(0, 1);
 
       if (inputFiles.length === 1) {
@@ -840,8 +839,7 @@ export class opusMagnumMainHandler implements FormatHandler {
       while (encode(puzzle_name).length > 0xff) {
         puzzle_name = puzzle_name.substring(0, puzzle_name.length - 1);
       }
-
-      console.log("Found puzzle name: " + puzzle_name);
+      ctx?.log(`Found puzzle name: ${puzzle_name}`, "debug");
 
       // Finally, write the file
       const working_bytes: number[] = [];
@@ -854,21 +852,20 @@ export class opusMagnumMainHandler implements FormatHandler {
       working_bytes.push(0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00);
       working_bytes.push(0x0f, 0x17, 0xc0, 0x07, 0x00, 0x00, 0x00, 0x00);
 
-      working_bytes.push(...write_lendian_4(reagents.length));
+      working_bytes.push(...write_lendian_4(reagents.length, ctx));
 
       for (const reagent of reagents) {
         working_bytes.push(...reagent);
       }
 
-      working_bytes.push(...write_lendian_4(products.length));
+      working_bytes.push(...write_lendian_4(products.length, ctx));
 
       for (const product of products) {
         working_bytes.push(...product);
       }
 
       // Return the combined file
-      console.log("working_bytes:");
-      console.log(working_bytes);
+      ctx?.log(`working_bytes: ${working_bytes.length} values`, "debug");
       outputFiles.push({
         bytes: new Uint8Array(working_bytes),
         name: puzzle_name + "." + outputFormat.extension,
@@ -906,6 +903,7 @@ export class opusMagnumITMHandler implements FormatHandler {
     inputFiles: FileData[],
     inputFormat: FileFormat,
     outputFormat: FileFormat,
+    ctx?: ConvertContext,
   ): Promise<FileData[]> {
     const outputFiles: FileData[] = [];
 
@@ -915,20 +913,20 @@ export class opusMagnumITMHandler implements FormatHandler {
     const { canvas, canvasCtx } = this.#bundle;
 
     if (inputFormat.internal === "png" && outputFormat.internal === "molecule") {
-      console.log("Beginning image to molecule conversion file iteration...");
+      ctx?.log("Beginning image to molecule conversion file iteration...", "debug");
       for (const file of inputFiles) {
         // Some code copied from mcmap.ts
-        console.log("Creating blob for " + file.name + "...");
+        ctx?.log(`Creating blob for ${file.name}...`, "debug");
         const blob = new Blob([file.bytes], { type: inputFormat.mime });
-        console.log("Blob created for " + file.name);
+        ctx?.log(`Blob created for ${file.name}`, "debug");
 
-        console.log("Creating image for " + file.name + "...");
+        ctx?.log(`Creating image for ${file.name}...`, "debug");
         const image = await createImageBitmap(blob);
-        console.log("Image created for " + file.name);
+        ctx?.log(`Image created for ${file.name}`, "debug");
 
         // Mathematically calculated to be the highest canvas size before the puzzle format can't handle it: -(x/2) - ((x-1)-(x/2))/2 = -128
         const max_canvas = 170;
-        console.log("max_canvas: " + max_canvas);
+        ctx?.log(`max_canvas: ${max_canvas}`, "debug");
 
         if (image.width > max_canvas || image.height > max_canvas) {
           if (image.width > image.height) {
@@ -946,20 +944,17 @@ export class opusMagnumITMHandler implements FormatHandler {
           if (canvas.height < 1) {
             canvas.height = 1;
           }
-
-          console.log("Image resized to " + canvas.width + " " + canvas.height);
+          ctx?.log(`Image resized to ${canvas.width} ${canvas.height}`, "debug");
         } else {
           canvas.width = image.width;
           canvas.height = image.height;
         }
-        console.log("Drawing image for " + file.name + "...");
+        ctx?.log(`Drawing image for ${file.name}...`, "debug");
         canvasCtx.drawImage(image, 0, 0, canvas.width, canvas.height);
-        console.log("Image drawn for " + file.name);
+        ctx?.log(`Image drawn for ${file.name}`, "debug");
 
         const pixels = canvasCtx.getImageData(0, 0, canvas.width, canvas.height);
-        console.log("Pixels data:");
-        console.log(pixels.data);
-        console.log("Pixels length: " + pixels.data.length);
+        ctx?.log(`Pixels data: ${pixels.data.length} values`, "debug");
 
         let working_molecule: OM_Molecule = { primes: [], bonds: [] };
 
@@ -969,8 +964,8 @@ export class opusMagnumITMHandler implements FormatHandler {
         // Go through each pixel and determine which atom color it's closest to, then write an atom at that position.
         for (let i = 0; i < pixels.data.length; i++) {
           // Print percentage iteration milestones
-          if (i / pixels.data.length === 0.5 || pixels.data.length + 1 === 0.5) {
-            console.log("Halfway done processing pixels.");
+          if (i / pixels.data.length === 0.5) {
+            ctx?.log("Halfway done processing pixels.", "debug");
           }
 
           if (i % 4 !== 0) {
@@ -1044,21 +1039,19 @@ export class opusMagnumITMHandler implements FormatHandler {
           });
 
           // Tracker for debugging
-          if (write_twoComplement(molecule_x) > running_highest_abs_x) {
-            running_highest_abs_x = molecule_x;
-          }
-          if (write_twoComplement(molecule_y) > running_highest_abs_y) {
-            running_highest_abs_y = molecule_y;
-          }
+          running_highest_abs_x = Math.max(running_highest_abs_x, Math.abs(molecule_x));
+          running_highest_abs_y = Math.max(running_highest_abs_y, Math.abs(molecule_y));
         }
 
-        console.log("Highest abs x and y: " + running_highest_abs_x + " " + running_highest_abs_y);
+        ctx?.log(`Highest abs x and y: ${running_highest_abs_x} ${running_highest_abs_y}`, "debug");
 
         // Render the molecule to a file
-        console.log("working_molecule:");
-        console.log(working_molecule);
+        ctx?.log(
+          `working_molecule: ${working_molecule.primes.length} atoms, ${working_molecule.bonds.length} bonds`,
+          "debug",
+        );
         outputFiles.push({
-          bytes: renderMolecule(working_molecule, outputFormat.internal),
+          bytes: renderMolecule(working_molecule, outputFormat.internal, ctx),
           name: changeExt(file.name, outputFormat.extension),
         });
       }
@@ -1087,15 +1080,17 @@ export class opusMagnumTTMHandler implements FormatHandler {
       const bd_rl = molecule_dict[key][4 + el_rl * 3];
 
       if (molecule_dict[key].length !== 4 + el_rl * 3 + 4 + bd_rl * 5) {
-        console.log("Opus Magnum: invalid predefined molecule length: " + key);
-        console.log(el_rl);
-        console.log(bd_rl);
+        // oxlint-disable-next-line eslint/no-console -- init has no ctx
+        console.error(
+          `Opus Magnum: invalid predefined molecule length: ${key} (${el_rl} elements, ${bd_rl} bonds)`,
+        );
       }
 
       let i = 4 + el_rl * 3 + 4;
       while (i < molecule_dict[key].length) {
         if (molecule_dict[key][i] !== 0x01) {
-          console.log("Opus Magnum: invalid bond type in predefined molecule: " + key);
+          // oxlint-disable-next-line eslint/no-console -- init has no ctx
+          console.error("Opus Magnum: invalid bond type in predefined molecule: " + key);
         }
         i += 5;
       }
@@ -1108,6 +1103,7 @@ export class opusMagnumTTMHandler implements FormatHandler {
     inputFiles: FileData[],
     inputFormat: FileFormat,
     outputFormat: FileFormat,
+    ctx?: ConvertContext,
   ): Promise<FileData[]> {
     const outputFiles: FileData[] = [];
 
@@ -1116,6 +1112,7 @@ export class opusMagnumTTMHandler implements FormatHandler {
       for (const file of inputFiles) {
         // Get file as String
         let file_as_string = decode(file.bytes);
+        const unrecognized = new Set<string>();
 
         // Iterate through each character and push the correct molecule.
         for (let i = 0; i < file_as_string.length; i++) {
@@ -1151,13 +1148,18 @@ export class opusMagnumTTMHandler implements FormatHandler {
           }
           // Unknown symbol
           else {
-            console.warn("OpusMagnumTTM found an unrecognized character: " + file_as_string[i]);
+            unrecognized.add(file_as_string[i]);
             outputFiles.push({
               bytes: new Uint8Array(molecule_dict["unknown"]),
               name: changeExt(file.name, outputFormat.extension, `_character_${i}`),
             });
           }
         }
+        if (unrecognized.size)
+          ctx?.log(
+            `${file.name} has characters without a molecule: ${[...unrecognized].join(" ")}`,
+            "warn",
+          );
       }
     } else {
       throw new Error("Invalid input-output.");

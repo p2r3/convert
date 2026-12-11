@@ -2,6 +2,7 @@ import type { FileData, FileFormat, FormatHandler } from "../FormatHandler.ts";
 
 import Formats from "src/Formats.ts";
 import { InitializationError } from "src/errors.ts";
+import type { ConvertContext } from "src/ui/ProgressStore.ts";
 
 import * as NBT from "nbtify";
 import JSZip from "jszip";
@@ -100,6 +101,7 @@ class mcMapHandler implements FormatHandler {
     inputFiles: FileData[],
     inputFormat: FileFormat,
     outputFormat: FileFormat,
+    ctx?: ConvertContext,
   ): Promise<FileData[]> {
     const outputFiles: FileData[] = [];
 
@@ -199,7 +201,7 @@ class mcMapHandler implements FormatHandler {
             const colors = NBT.isTag<NBT.ByteArrayTag>(mapdata["colors"])
               ? new Uint8Array(mapdata["colors"])
               : new Uint8Array([]);
-            const rgba = map2rgba(colors, width, height);
+            const rgba = map2rgba(colors, width, height, ctx);
 
             canvas.width = 128;
             canvas.height = 128;
@@ -219,31 +221,27 @@ class mcMapHandler implements FormatHandler {
       }
     } else if (inputFormat.internal === "mcmap" && outputFormat.internal === "rgb") {
       for (const file of inputFiles) {
-        try {
-          const result = await decompressGzip(file.bytes);
-          const nbt = await NBT.read(result);
-          if (NBT.isTag<NBT.CompoundTag>(nbt.data)) {
-            const data: NBT.CompoundTag = nbt.data;
-            const mapdata = data["data"];
-            if (NBT.isTag<NBT.CompoundTag>(mapdata)) {
-              const width = NBT.isTag<NBT.IntTag>(mapdata["width"])
-                ? mapdata["width"].valueOf()
-                : DEFAULT_WIDTH;
-              const height = NBT.isTag<NBT.IntTag>(mapdata["height"])
-                ? mapdata["height"].valueOf()
-                : DEFAULT_HEIGHT;
-              const colors = NBT.isTag<NBT.ByteArrayTag>(mapdata["colors"])
-                ? new Uint8Array(mapdata["colors"])
-                : new Uint8Array([]);
-              const bytes = map2rgb(colors, width, height);
-              outputFiles.push({
-                name: changeExt(file.name, outputFormat.extension),
-                bytes: new Uint8Array(bytes),
-              });
-            }
+        const result = await decompressGzip(file.bytes);
+        const nbt = await NBT.read(result);
+        if (NBT.isTag<NBT.CompoundTag>(nbt.data)) {
+          const data: NBT.CompoundTag = nbt.data;
+          const mapdata = data["data"];
+          if (NBT.isTag<NBT.CompoundTag>(mapdata)) {
+            const width = NBT.isTag<NBT.IntTag>(mapdata["width"])
+              ? mapdata["width"].valueOf()
+              : DEFAULT_WIDTH;
+            const height = NBT.isTag<NBT.IntTag>(mapdata["height"])
+              ? mapdata["height"].valueOf()
+              : DEFAULT_HEIGHT;
+            const colors = NBT.isTag<NBT.ByteArrayTag>(mapdata["colors"])
+              ? new Uint8Array(mapdata["colors"])
+              : new Uint8Array([]);
+            const bytes = map2rgb(colors, width, height, ctx);
+            outputFiles.push({
+              name: changeExt(file.name, outputFormat.extension),
+              bytes: new Uint8Array(bytes),
+            });
           }
-        } catch (e) {
-          console.error(e);
         }
       }
     } else {
@@ -255,38 +253,56 @@ class mcMapHandler implements FormatHandler {
   }
 }
 
-function map2rgb(colors: Uint8Array, width: number, height: number): number[] {
+function warnUnknownColors(ids: Set<number>, ctx?: ConvertContext) {
+  if (ids.size) ctx?.log(`Unknown color IDs: ${[...ids].join(", ")}`, "warn");
+}
+
+function map2rgb(
+  colors: Uint8Array,
+  width: number,
+  height: number,
+  ctx?: ConvertContext,
+): number[] {
   const out: number[] = [];
+  const unknown = new Set<number>();
 
   for (let i = 0; i < width * height; i++) {
     const color_id = colors[i];
     let color = color_id_to_rgb(color_id);
 
     if (color === null) {
-      console.error(`Unknown color ID: ${color_id}.`);
+      unknown.add(color_id);
       color = ERROR_COLOR;
     }
 
     out.push(color[0], color[1], color[2]);
   }
+  warnUnknownColors(unknown, ctx);
 
   return out;
 }
 
-function map2rgba(colors: Uint8Array, width: number, height: number): number[] {
+function map2rgba(
+  colors: Uint8Array,
+  width: number,
+  height: number,
+  ctx?: ConvertContext,
+): number[] {
   const out: number[] = [];
+  const unknown = new Set<number>();
 
   for (let i = 0; i < width * height; i++) {
     const color_id = colors[i];
     let color = color_id_to_rgb(color_id);
 
     if (color === null) {
-      console.error(`Unknown color ID: ${color_id}.`);
+      unknown.add(color_id);
       color = ERROR_COLOR;
     }
 
     out.push(color[0], color[1], color[2], color_id < 4 ? 0 : 255);
   }
+  warnUnknownColors(unknown, ctx);
 
   return out;
 }

@@ -21,15 +21,12 @@ function write_lendian_4(x: number): number[] {
     num_string = "0" + num_string;
   }
 
-  console.log("write_lendian_4: (" + x + ") (" + num_string + ")");
-
   const array: number[] = [
     parseInt(num_string.substring(6, 8), 16),
     parseInt(num_string.substring(4, 6), 16),
     parseInt(num_string.substring(2, 4), 16),
     parseInt(num_string.substring(0, 2), 16),
   ];
-  console.log("write_lendian_4: " + array);
   return array;
 }
 

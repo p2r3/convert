@@ -14,6 +14,7 @@ const XML_ESCAPES: Record<string, string> = {
   '"': "&quot;",
   "'": "&apos;",
 };
+const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const escapeXml = (value: unknown) => String(value).replace(/[&<>"']/g, (c) => XML_ESCAPES[c]);
 
 class azw3Handler implements FormatHandler {
@@ -86,7 +87,7 @@ class azw3Handler implements FormatHandler {
                 const buf = await book.mobi.loadResource(Number(recindex) - 1);
                 b64 = new Uint8Array(buf).toBase64();
               } catch (e) {
-                console.warn(e);
+                ctx?.log(`Could not load an image in section ${i + 1}: ${errorMessage(e)}`, "warn");
               }
             } else {
               const src = img.getAttribute("src");
@@ -99,7 +100,10 @@ class azw3Handler implements FormatHandler {
                     b64 = (await b.bytes()).toBase64();
                   }
                 } catch (e) {
-                  console.warn(e);
+                  ctx?.log(
+                    `Could not load an image in section ${i + 1}: ${errorMessage(e)}`,
+                    "warn",
+                  );
                 }
               }
             }
@@ -124,9 +128,13 @@ class azw3Handler implements FormatHandler {
           spine.push(`<itemref idref="item${itemIndex}" ${isLinear ? "" : 'linear="no" '}/>`);
           itemIndex++;
         } catch (e) {
-          console.warn("Failed section", e);
+          ctx?.log(
+            `Skipped section ${i + 1} of ${book.sections.length}: ${errorMessage(e)}`,
+            "warn",
+          );
         }
       }
+      if (!spine.length) throw new Error(`${inputFile.name} has no readable sections.`);
 
       const uid = metadata?.identifier || Date.now();
 

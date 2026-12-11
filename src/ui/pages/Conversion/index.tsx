@@ -288,9 +288,10 @@ export default function Conversion() {
       );
       setRunState("done");
     } catch (e) {
-      console.error(e);
+      const aborted = e instanceof Error && e.name === "AbortError";
+      if (!aborted) console.error(e);
       if (!isCurrent()) return;
-      if (e instanceof Error && e.name === "AbortError") {
+      if (aborted) {
         setRunState("paused");
       } else {
         setRunState("error");

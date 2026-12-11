@@ -150,7 +150,7 @@ export async function ensureDefinitions(cache: HandlerDefinition[]) {
   const startTime = performance.now();
   for (let i = cache.length - 1; i >= 0; i--) {
     if (HANDLER_NAMES.includes(cache[i].name)) continue;
-    console.info(`Handler "${cache[i].name}" is unavailable in this build.`);
+    console.log(`Handler "${cache[i].name}" is unavailable in this build.`);
     cache.splice(i, 1);
   }
 
@@ -165,7 +165,7 @@ export async function ensureDefinitions(cache: HandlerDefinition[]) {
         throw new Error(`Handler ${handlerName} reported ${handler.name} as their name?!`);
       await handler.init();
       cache.push(stripHandler(handler));
-      console.log(`Updated handler cache for handler "${handlerName}".`);
+      console.debug(`Updated handler cache for handler "${handlerName}".`);
     } catch (error) {
       console.error(`Error while initializing ${handlerName}:`, error);
     }

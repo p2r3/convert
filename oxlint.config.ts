@@ -21,4 +21,16 @@ export default defineConfig({
       },
     ],
   },
+  overrides: [
+    {
+      files: ["src/**"],
+      rules: { "eslint/no-console": ["error", { allow: ["debug", "log", "warn", "error"] }] },
+    },
+    {
+      // handlers log through ctx.log so the user sees it too, see docs/HANDLERS.md
+      files: ["src/handlers/**"],
+      excludeFiles: ["src/handlers/index.ts"],
+      rules: { "eslint/no-console": "error" },
+    },
+  ],
 });

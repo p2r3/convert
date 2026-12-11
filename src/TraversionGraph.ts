@@ -260,7 +260,7 @@ export class TraversionGraph {
       this.handlerPairs.get(pair)!.add(c.handler);
     }
 
-    console.log("Initializing traversion graph...");
+    console.debug("Initializing traversion graph...");
     const startTime = performance.now();
 
     handlers.forEach((handler) => {
@@ -632,7 +632,7 @@ export class TraversionGraph {
       if (current.index === this.anyIndex && current.path.length > 1) {
         // The rest of the path can only be planned once the real output formats are known.
         // A search that starts at ANY (passing on extracted files) goes on through its edges.
-        console.log(
+        console.debug(
           `Found open-ended path at iteration ${iterations} with cost ${current.cost.toFixed(3)}: ${current.path.map((p) => p.handler.name + "(" + p.format.mime + ")").join(" → ")}`,
         );
         reportCosts(current);
@@ -649,13 +649,13 @@ export class TraversionGraph {
           (simpleMode || !to.handler || to.handler.name === foundPathLast?.handler.name) &&
           pathSupportsOptions(current.path, requiredSettings)
         ) {
-          console.log(`Found path at iteration ${logString}`);
+          console.debug(`Found path at iteration ${logString}`);
           reportCosts(current);
           this.dispatchEvent("found", current.path);
           yield current.path;
           pathsFound++;
         } else {
-          console.log(`Unvalid path at iteration ${logString}`);
+          console.debug(`Invalid path at iteration ${logString}`);
           this.dispatchEvent("skipped", current.path);
         }
         continue;
@@ -695,7 +695,7 @@ export class TraversionGraph {
         });
       });
       if (iterations % LOG_FREQUENCY === 0) {
-        console.log(
+        console.debug(
           `Still searching... Iterations: ${iterations}, Paths found: ${pathsFound}, Queue length: ${queue.size()}`,
         );
       }

@@ -1,10 +1,17 @@
 import { signal } from "@preact/signals";
 import type { ConvertOptions } from "../Settings.js";
 
-const LOG_LEVELS = ["log", "error", "debug", "warn"] as const;
+const LOG_LEVELS = ["debug", "log", "warn", "error"] as const;
+/**
+ * - `debug`: spammy output, e.g. what a wrapped tool prints or anything logged in a loop
+ * - `log`: normal messages (the default)
+ * - `warn`: it goes on, but something was skipped, lost or ignored
+ * - `error`: something failed
+ */
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
 export interface LogEntry {
+  id: number;
   timestamp: number;
   plugin?: string;
   message: string;
@@ -32,6 +39,13 @@ export interface IProgressStore {
   log: (message: string, level?: LogLevel, pluginName?: string, relayToConsole?: boolean) => void;
 }
 
+/** How often (ms) new entries show up in the log panel. */
+const LOG_FLUSH_INTERVAL = 100;
+
+let nextLogId = 0;
+let pendingLogs: LogEntry[] = [];
+let flushTimer: ReturnType<typeof setTimeout> | undefined;
+
 export const ProgressStore = {
   percent: signal(0),
   message: signal(""),
@@ -41,6 +55,9 @@ export const ProgressStore = {
   reset() {
     this.percent.value = 0;
     this.message.value = "";
+    clearTimeout(flushTimer);
+    flushTimer = undefined;
+    pendingLogs = [];
     this.logs.value = [];
     this.controller = new AbortController();
   },
@@ -60,11 +77,19 @@ export const ProgressStore = {
     pluginName?: string,
     relayToConsole: boolean = true,
   ) {
-    this.logs.value = [
-      ...this.logs.value,
-      { timestamp: Date.now(), plugin: pluginName, message, level },
-    ];
-    if (relayToConsole) console[level](`[${pluginName}] ${message}`);
+    pendingLogs.push({
+      id: nextLogId++,
+      timestamp: Date.now(),
+      plugin: pluginName,
+      message,
+      level,
+    });
+    flushTimer ??= setTimeout(() => {
+      flushTimer = undefined;
+      this.logs.value = [...this.logs.value, ...pendingLogs];
+      pendingLogs = [];
+    }, LOG_FLUSH_INTERVAL);
+    if (relayToConsole) console[level](pluginName ? `[${pluginName}] ${message}` : message);
   },
 };
 

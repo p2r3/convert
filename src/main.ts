@@ -62,7 +62,7 @@ async function createGraph() {
     return graph;
   } catch (error) {
     worker?.terminate();
-    console.info("Using main-thread conversion fallback", error);
+    console.log("Using main-thread conversion fallback", error);
     const { TraversionGraph } = await import("./TraversionGraph.js");
     return new TraversionGraph();
   } finally {
@@ -108,7 +108,7 @@ async function tryKillConversionWorker(handler: HandlerName) {
   if (!entry) return false;
   converterWorkers.delete(handler);
   entry.worker.terminate();
-  console.log(`Terminated ${entry.name}.`);
+  console.debug(`Terminated ${entry.name}.`);
   return true;
 }
 
@@ -229,7 +229,7 @@ async function attemptConvertPath(
           ? (await getOrCreateConversionWorker(handlerDef.name)).converter
           : converterMain;
 
-      console.log(`Chose converter ${await converter.name} for ${handlerDef.name}`);
+      console.debug(`Chose converter ${await converter.name} for ${handlerDef.name}`);
 
       if (converter === converterMain) await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -264,11 +264,15 @@ async function attemptConvertPath(
 
       abort.throwIfAborted();
 
+      const failure = `Conversion path failed: ${pathString} (${handlerDef.name}: ${path[i].format.format} → ${path[i + 1].format.format})`;
       ProgressStore.log(
-        `Conversion path failed: ${pathString} (${handlerDef.name}: ${path[i].format.format} → ${path[i + 1].format.format}): ${e instanceof Error ? e.message : String(e)}`,
+        `${failure}: ${e instanceof Error ? e.message : String(e)}`,
         "error",
         handlerDef.name,
+        false,
       );
+      // The panel only gets the message, the console also gets the stack.
+      console.error(`[${handlerDef.name}] ${failure}:`, e);
 
       await markDeadEnd(path.slice(0, i + 2));
 

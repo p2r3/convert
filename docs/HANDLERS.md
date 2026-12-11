@@ -69,6 +69,8 @@ const progress = 0.5; // from 0 to 1
 ctx?.progress(`Transcoding...`, progress); // careful with multiple files!
 ```
 
+Don't use `console.log`, and keep the spammy output in the `debug` level.
+
 ## Graceful aborting
 
 Usually your handler will be mercilessly killed as soon as the user clicks the Cancel button, but by checking `abortable` flag on your handler you can use `ctx?.checkpoint` (throws if aborted) or `ctx?.aborted` (returns true if aborted) in your code to abort carefully.

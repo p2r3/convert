@@ -2,6 +2,7 @@ import type { FileData, FileFormat, FormatHandler } from "../FormatHandler.ts";
 import Formats from "src/Formats.ts";
 import { BadMagicError, InitializationError } from "src/errors.ts";
 import { changeExt, decode, encode } from "src/common/index.ts";
+import type { ConvertContext } from "src/ui/ProgressStore.ts";
 import { createCanvas, type CanvasBundle } from "src/common/canvas.ts";
 
 class aperturePictureHandler implements FormatHandler {
@@ -23,6 +24,7 @@ class aperturePictureHandler implements FormatHandler {
     inputFiles: FileData[],
     inputFormat: FileFormat,
     outputFormat: FileFormat,
+    ctx?: ConvertContext,
   ): Promise<FileData[]> {
     const outputFiles: FileData[] = [];
 
@@ -73,7 +75,7 @@ class aperturePictureHandler implements FormatHandler {
           data[i] = brightness < 128 ? 0 : 255;
         }
         outputFiles.push({
-          bytes: encode(encodeAPF(data)),
+          bytes: encode(encodeAPF(data, ctx)),
           name: changeExt(inputFile.name, "apf"),
         });
       }
@@ -132,10 +134,10 @@ function APFarray(data: Uint8Array): Uint8Array<ArrayBuffer> {
   return out;
 }
 
-function encodeAPF(data: Uint8Array): string {
+function encodeAPF(data: Uint8Array, ctx?: ConvertContext): string {
   let apf: string = "APERTURE IMAGE FORMAT (c) 1985\n1\n"; // header and ls of 1
   const q_data = APFarray(data);
-  console.log(q_data);
+  ctx?.log(`APF data: ${q_data.length} values`, "debug");
   let runlen = 0;
   let currun = 0;
 

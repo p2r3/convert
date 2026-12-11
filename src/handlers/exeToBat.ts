@@ -2,9 +2,7 @@ import type { FileFormat, FileData, FormatHandler } from "../FormatHandler.js";
 import Formats from "src/Formats.js";
 import { Buffer } from "buffer";
 import { encode, stripExt } from "src/common/index.ts";
-
-// Toggle logging for debugging EXE to BAT conversion
-const DEBUG_EXE_TO_BAT = false;
+import type { ConvertContext } from "src/ui/ProgressStore.ts";
 
 const EXE_MIME = "application/vnd.microsoft.portable-executable";
 
@@ -17,75 +15,56 @@ export default class exeToBatHandler implements FormatHandler {
   public ready = false;
 
   async init() {
-    if (DEBUG_EXE_TO_BAT) console.log("[exe2bat] Initializing handler...");
     this.ready = true;
-    if (DEBUG_EXE_TO_BAT) {
-      console.log("[exe2bat] Handler ready:", this.ready);
-      console.log("[exe2bat] Supported formats:", this.supportedFormats);
-    }
   }
 
   async doConvert(
     inputFiles: FileData[],
     inputFormat: FileFormat,
     outputFormat: FileFormat,
+    ctx?: ConvertContext,
   ): Promise<FileData[]> {
-    if (DEBUG_EXE_TO_BAT) {
-      console.log("[exe2bat] Converting:", inputFormat.mime, "→", outputFormat.mime);
-      console.log("[exe2bat] Input files:", inputFiles.length);
-    }
+    ctx?.log(
+      `Converting ${inputFiles.length} file(s): ${inputFormat.mime} → ${outputFormat.mime}`,
+      "debug",
+    );
 
     if (inputFormat.mime !== EXE_MIME || outputFormat.mime !== Formats.BATCH.mime) {
-      if (DEBUG_EXE_TO_BAT)
-        console.log("[exe2bat] MIME type mismatch - expected:", EXE_MIME, "→", Formats.BATCH.mime);
       throw new TypeError("This handler only supports EXE to BAT conversion");
     }
 
     const results: FileData[] = [];
 
     for (const file of inputFiles) {
-      const result = await this.convertExeToBat(file);
+      const result = await this.convertExeToBat(file, ctx);
       results.push(result);
     }
 
     return results;
   }
 
-  private async convertExeToBat(file: FileData): Promise<FileData> {
+  private async convertExeToBat(file: FileData, ctx?: ConvertContext): Promise<FileData> {
     const exeName = stripExt(file.name);
     const batName = `${exeName}.bat`;
-
-    if (DEBUG_EXE_TO_BAT) {
-      console.log("[exe2bat] Converting file:", file.name);
-      console.log("[exe2bat] File size:", file.bytes.length, "bytes");
-    }
+    ctx?.log(`Converting ${file.name} (${file.bytes.length} bytes)`, "debug");
 
     // Read the EXE file
     const exeBuffer = Buffer.from(file.bytes);
 
     // Encode directly as Base64 (no compression)
     const base64 = exeBuffer.toString("base64");
-
-    if (DEBUG_EXE_TO_BAT) {
-      console.log("[exe2bat] Base64 length:", base64.length);
-    }
+    ctx?.log(`Base64 length: ${base64.length}`, "debug");
 
     // Generate the batch wrapper using certutil
     const batContent = this.generateBatchWrapper(exeName, base64);
-
-    if (DEBUG_EXE_TO_BAT) {
-      console.log("[exe2bat] Batch content length:", batContent.length);
-    }
+    ctx?.log(`Batch content length: ${batContent.length}`, "debug");
 
     // Create buffer safely with error handling
     let batBytes: Uint8Array<ArrayBuffer>;
     try {
       batBytes = encode(batContent);
-      if (DEBUG_EXE_TO_BAT) {
-        console.log("[exe2bat] Successfully encoded batch content");
-      }
+      ctx?.log("Successfully encoded batch content", "debug");
     } catch (error) {
-      console.error("[exe2bat] Error encoding batch content:", error);
       throw new Error("Failed to encode batch content", { cause: error });
     }
 

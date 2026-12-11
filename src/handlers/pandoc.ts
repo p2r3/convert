@@ -321,10 +321,7 @@ class pandocHandler implements FormatHandler {
 
       const { stderr, warnings } = await this.convert(options, null, files);
 
-      if (stderr) {
-        ctx?.log(`Pandoc Error: ${stderr}`, "error");
-        throw new Error(stderr);
-      }
+      if (stderr) throw new Error(stderr);
 
       if (warnings && warnings.length > 0) {
         for (const warning of warnings) {

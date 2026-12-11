@@ -29,9 +29,9 @@ export class Converter {
   }
 
   public init(defs: HandlerDefinition[]) {
-    console.log(`Initializing converter ${this.name}...`);
+    console.debug(`Initializing converter ${this.name}...`);
     this.defs = defs;
-    console.log(`Converter ${this.name} ready.`);
+    console.debug(`Converter ${this.name} ready.`);
   }
 
   public async doConvert(

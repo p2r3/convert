@@ -3,6 +3,7 @@ import type { FileData, FileFormat, FormatHandler } from "../FormatHandler.ts";
 import sqlite3InitModule, { type SqlValue } from "@sqlite.org/sqlite-wasm";
 import { parse } from "papaparse";
 import { decode, encode } from "src/common/index.ts";
+import type { ConvertContext } from "src/ui/ProgressStore.ts";
 
 class sqliteHandler implements FormatHandler {
   public readonly name = "sqlite";
@@ -35,9 +36,13 @@ class sqliteHandler implements FormatHandler {
     inputFiles: FileData[],
     inputFormat: FileFormat,
     outputFormat: FileFormat,
+    ctx?: ConvertContext,
   ): Promise<FileData[]> {
     const outputFiles: FileData[] = [];
-    console.log(inputFormat, outputFormat);
+    ctx?.log(
+      `${inputFormat.name} (${inputFormat.mime}) → ${outputFormat.name} (${outputFormat.mime})`,
+      "debug",
+    );
 
     const sqlite3 = await sqlite3InitModule();
 

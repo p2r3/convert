@@ -520,7 +520,7 @@ class FFmpegHandler implements FormatHandler {
     await ctx?.checkpoint();
 
     if (stdout.includes("Conversion failed!\n")) {
-      ctx?.log("Conversion failed, attempting auto-fix...", "error");
+      ctx?.log("Conversion failed, attempting auto-fix...", "warn");
       const oldArgs = args ?? [];
       if (stdout.includes(" not divisible by") && !oldArgs.includes("-vf")) {
         const division = stdout.split(" not divisible by ")[1].split(" ")[0];
@@ -622,7 +622,6 @@ class FFmpegHandler implements FormatHandler {
     ctx?.log("Reading output file...");
 
     if (!fileData || (fileData instanceof Uint8Array && fileData.length === 0)) {
-      ctx?.log("FFmpeg failed to produce output file", "error");
       throw "FFmpeg failed to produce output file";
     }
     if (!(fileData instanceof Uint8Array)) {
