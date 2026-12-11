@@ -93,6 +93,8 @@ function normalizeMimeType(mime: string) {
     case "application/x-protobuf":
     case "application/x-protobuffer":
       return "application/protobuf";
+    case "application/x-mimearchive":
+      return "multipart/related";
   }
   return mime;
 }

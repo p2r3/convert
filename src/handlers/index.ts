@@ -19,6 +19,7 @@ const HANDLERS = {
   meyda: {},
   htmlEmbed: {},
   htmlToSvg: {},
+  mhtml: {},
   mediabunny: {},
   ImageMagick: {},
   curani: {},
