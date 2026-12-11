@@ -9,6 +9,7 @@ import {
   pngToMidi,
   midiToPng,
 } from "./midi/midifilelib.js";
+import { nbsToTable, tableToNbs } from "./midi/nbslib.js";
 
 import Formats from "src/Formats.ts";
 import { InitializationError } from "src/errors.ts";
@@ -85,6 +86,9 @@ export class midiCodecHandler implements FormatHandler {
   public readonly name = "midiCodec";
   public supportedFormats = [
     Formats.MIDI.builder("mid").lossless().fromTo(),
+    // NBS <-> MIDI via the shared event table (durations are invented in
+    // one direction and dropped in the other, so not lossless)
+    Formats.NBS.builder("nbs").fromTo(),
     Formats.RTTTL.builder("rtttl").fromTo(),
     Formats.NOKRING.builder("rtttl").from(),
     Formats.GRUB.builder("grub").fromTo(),
@@ -122,6 +126,8 @@ export class midiCodecHandler implements FormatHandler {
         table = pngToMidi(data, width, height);
       } else if (inputFormat.internal === "mid") {
         table = extractEvents(inputFile.bytes);
+      } else if (inputFormat.internal === "nbs") {
+        table = nbsToTable(inputFile.bytes);
       } else if (inputFormat.internal === "rtttl" || inputFormat.internal === "grub") {
         // Text input: RTTTL or GRUB tune
         const text = decode(inputFile.bytes);
@@ -149,6 +155,9 @@ export class midiCodecHandler implements FormatHandler {
         });
       } else if (outputFormat.internal === "mid") {
         const bytes = ownedBytes(buildMidi(table));
+        outputFiles.push({ bytes, name: changeExt(inputFile.name, outputFormat.extension) });
+      } else if (outputFormat.internal === "nbs") {
+        const bytes = ownedBytes(tableToNbs(table, baseName));
         outputFiles.push({ bytes, name: changeExt(inputFile.name, outputFormat.extension) });
       } else if (outputFormat.internal === "png") {
         // Render piano roll onto a PNG using the same frequency->row mapping as pngToMidi

@@ -113,6 +113,7 @@ const Formats = {
   U32BE: new FormatDefinition("PCM unsigned 32-bit big-endian", "u32be", "u32be", "audio/u32be", Category.AUDIO),
   // audio - sequenced music
   MIDI: new FormatDefinition("MIDI", "mid", "mid", "audio/midi", Category.AUDIO),
+  NBS: new FormatDefinition("Note Block Studio Song", "nbs", "nbs", "application/x-nbs", Category.AUDIO),
   RTTTL: new FormatDefinition("RTTTL", "rtttl", "rtttl", "audio/rtttl", Category.TEXT),
   NOKRING: new FormatDefinition("NokRing", "rtttl", "nokring", "audio/rtttl", Category.TEXT),
   GRUB: new FormatDefinition("GRUB Init Tune", "grub", "grub", "text/plain", Category.TEXT),
