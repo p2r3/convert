@@ -1,10 +1,14 @@
-import JSZip from "jszip";
 import type { FileData, FileFormat, FormatHandler } from "../FormatHandler.ts";
 import Formats, { Category, SpecialFormats } from "src/Formats.ts";
-import { ownedBytes, stripExt } from "src/common/index.ts";
-import { extractedParent, filePath, joinPath, splitPath } from "src/common/path.ts";
+import { stripExt } from "src/common/index.ts";
+import { extractedParent } from "src/common/path.ts";
+import { readZip, writeZip } from "src/common/zip.ts";
 import type { ConvertContext } from "src/ui/ProgressStore.js";
 
+/**
+ * The only handler that extracts files to, or packs files from, SpecialFormats.ANY.
+ * Other archive handlers convert their format to and from ZIP.
+ */
 class jszipHandler implements FormatHandler {
   public readonly name = "jszip";
   public supportedFormats = [
@@ -26,13 +30,9 @@ class jszipHandler implements FormatHandler {
     if (outputFormat.internal === "ANY") {
       const outputFiles: FileData[] = [];
       for (const file of inputFiles) {
-        const parent = extractedParent(file, inputFiles.length > 1);
-        const zip = await JSZip.loadAsync(file.bytes);
-        for (const path of Object.keys(zip.files).toSorted()) {
-          const bytes = ownedBytes(await zip.files[path].async("uint8array"));
-          if (!bytes.length) continue; // folders and empty files
-          outputFiles.push({ ...splitPath(path, parent), bytes });
-        }
+        outputFiles.push(
+          ...(await readZip(file.bytes, extractedParent(file, inputFiles.length > 1))),
+        );
       }
       return outputFiles;
     }
@@ -47,24 +47,9 @@ class jszipHandler implements FormatHandler {
       );
     }
 
-    const zip = new JSZip();
-    for (const file of inputFiles) {
-      const { name, path } = splitPath(filePath(file));
-      zip.file(joinPath(path, name), file.bytes);
-    }
-
-    const level = ctx?.options.compression;
-    const bytes = ownedBytes(
-      await zip.generateAsync(
-        {
-          type: "uint8array",
-          compression: level === 0 ? "STORE" : "DEFLATE",
-          compressionOptions: level ? { level } : undefined,
-        },
-        ({ percent }) => ctx?.progress("Creating ZIP archive...", percent / 100),
-      ),
+    const bytes = await writeZip(inputFiles, ctx?.options.compression, (fraction) =>
+      ctx?.progress("Creating ZIP archive...", fraction),
     );
-
     const baseName = inputFiles.length === 1 ? stripExt(inputFiles[0].name) : "archive";
     return [{ name: `${baseName}.${outputFormat.extension}`, bytes }];
   }

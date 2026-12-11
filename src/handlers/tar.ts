@@ -1,8 +1,9 @@
 import { createTar, parseTar } from "nanotar";
 import type { FileData, FileFormat, FormatHandler } from "../FormatHandler.ts";
-import Formats, { Category, SpecialFormats } from "src/Formats.ts";
-import { encode, ownedBytes, stripExt } from "src/common/index.ts";
-import { extractedParent, filePath, splitPath } from "src/common/path.ts";
+import Formats from "src/Formats.ts";
+import { changeExt, encode, ownedBytes } from "src/common/index.ts";
+import { filePath, splitPath } from "src/common/path.ts";
+import { readZip, writeZip } from "src/common/zip.ts";
 
 // nanotar gets paths wrong if they use extended headers or the ustar prefix
 function unpackTar(bytes: Uint8Array) {
@@ -20,7 +21,7 @@ class tarHandler implements FormatHandler {
   public readonly name = "tar";
   public supportedFormats = [
     Formats.TAR.builder("tar").fromTo(),
-    SpecialFormats.ANY.builder("ANY").lossless().fromTo(),
+    Formats.ZIP.builder("zip").lossless().fromTo(),
   ];
   public ready = false;
 
@@ -33,25 +34,31 @@ class tarHandler implements FormatHandler {
     inputFormat: FileFormat,
     outputFormat: FileFormat,
   ): Promise<FileData[]> {
-    if (outputFormat.internal === "ANY") {
-      return inputFiles.flatMap((file) => {
-        const parent = extractedParent(file, inputFiles.length > 1);
-        return unpackTar(file.bytes).flatMap(({ name, data }) =>
-          data ? [{ ...splitPath(name, parent), bytes: new Uint8Array(data) }] : [],
-        );
-      });
+    if (inputFormat.internal === outputFormat.internal) return inputFiles;
+
+    if (outputFormat.internal === "zip") {
+      return Promise.all(
+        inputFiles.map(async (file) => {
+          const entries = unpackTar(file.bytes).flatMap(({ name, data }) =>
+            data?.length ? [{ ...splitPath(name), bytes: new Uint8Array(data) }] : [],
+          );
+          return { name: changeExt(file.name, "zip"), bytes: await writeZip(entries) };
+        }),
+      );
     }
 
-    if ([inputFormat.category].flat().includes(Category.ARCHIVE)) {
-      throw new TypeError("tarHandler does not repack archives");
-    }
-
-    const files = inputFiles.map((file) => ({ name: filePath(file), data: file.bytes }));
-    // nanotar silently cuts off longer paths, sevenZip can handle them
-    if (files.some((file) => encode(file.name).length > 100)) throw new Error("Path is too long");
-
-    const baseName = inputFiles.length === 1 ? stripExt(inputFiles[0].name) : "archive";
-    return [{ name: `${baseName}.tar`, bytes: ownedBytes(createTar(files)) }];
+    return Promise.all(
+      inputFiles.map(async (file) => {
+        const files = (await readZip(file.bytes)).map((entry) => ({
+          name: filePath(entry),
+          data: entry.bytes,
+        }));
+        // nanotar silently cuts off longer paths, sevenZip can handle them
+        if (files.some((entry) => encode(entry.name).length > 100))
+          throw new Error("Path is too long");
+        return { name: changeExt(file.name, "tar"), bytes: ownedBytes(createTar(files)) };
+      }),
+    );
   }
 }
 

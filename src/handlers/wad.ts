@@ -1,8 +1,8 @@
 import type { FileData, FileFormat, FormatHandler } from "../FormatHandler.ts";
-import Formats, { SpecialFormats } from "src/Formats.ts";
+import Formats from "src/Formats.ts";
 import { BadMagicError } from "src/errors.ts";
 import { changeExt, decode, encode, stripExt } from "src/common/index.ts";
-import { extractedParent } from "src/common/path.ts";
+import { readZip, writeZip } from "src/common/zip.ts";
 
 interface WadLump {
   name: string;
@@ -18,7 +18,7 @@ class wadHandler implements FormatHandler {
   public readonly name = "wad";
   public supportedFormats = [
     Formats.WAD.builder("wad").lossless().fromTo(),
-    SpecialFormats.ANY.builder("ANY").lossless().fromTo(),
+    Formats.ZIP.builder("zip").lossless().fromTo(),
   ];
   public ready = false;
 
@@ -154,22 +154,19 @@ class wadHandler implements FormatHandler {
       for (const file of inputFiles) {
         const { type, lumps } = this.parseWAD(file.bytes);
 
-        if (outputFormat.mime === SpecialFormats.ANY.mime) {
-          // WAD → files: each non-empty lump becomes a file, empty ones live on in the metadata
-          const path = extractedParent(file, inputFiles.length > 1);
-          outputFiles.push({
-            name: ".wadmeta.json",
-            path,
-            bytes: encode(JSON.stringify(this.wadMetadata(type, lumps), null, 2)),
-          });
+        if (outputFormat.internal === "zip") {
+          // WAD → ZIP: each non-empty lump becomes a file, empty ones live on in the metadata
+          const entries: FileData[] = [
+            {
+              name: ".wadmeta.json",
+              bytes: encode(JSON.stringify(this.wadMetadata(type, lumps), null, 2)),
+            },
+          ];
           lumps.forEach((lump, i) => {
             if (lump.data.length)
-              outputFiles.push({
-                name: this.lumpFileName(lump.name, i),
-                path,
-                bytes: lump.data,
-              });
+              entries.push({ name: this.lumpFileName(lump.name, i), bytes: lump.data });
           });
+          outputFiles.push({ name: changeExt(file.name, "zip"), bytes: await writeZip(entries) });
         } else if (outputFormat.internal === "wad") {
           // WAD → WAD (passthrough / preserve type)
           const rebuilt = this.buildWAD(lumps, type);
@@ -179,13 +176,12 @@ class wadHandler implements FormatHandler {
           });
         }
       }
-    } else if (outputFormat.internal === "wad") {
-      // Any files → WAD: all inputs become lumps of one WAD
-      const { type, lumps } = this.lumpsFromFiles(inputFiles);
-      outputFiles.push({
-        bytes: this.buildWAD(lumps, type),
-        name: "archive.wad",
-      });
+    } else if (inputFormat.internal === "zip" && outputFormat.internal === "wad") {
+      // ZIP → WAD: the files of each zip become lumps of one WAD
+      for (const file of inputFiles) {
+        const { type, lumps } = this.lumpsFromFiles(await readZip(file.bytes));
+        outputFiles.push({ bytes: this.buildWAD(lumps, type), name: changeExt(file.name, "wad") });
+      }
     } else {
       throw new Error("Invalid input-output.");
     }

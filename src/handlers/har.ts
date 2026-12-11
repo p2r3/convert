@@ -1,14 +1,12 @@
 import type { FileData, FileFormat, FormatHandler } from "../FormatHandler.ts";
-import Formats, { SpecialFormats } from "src/Formats.ts";
-import { decode, encode, getExt, stripExt } from "src/common/index.ts";
-import { extractedParent, splitPath } from "src/common/path.ts";
+import Formats from "src/Formats.ts";
+import { changeExt, decode, encode, getExt, stripExt } from "src/common/index.ts";
+import { splitPath } from "src/common/path.ts";
+import { writeZip } from "src/common/zip.ts";
 
 class harHandler implements FormatHandler {
   public readonly name = "har";
-  public supportedFormats = [
-    Formats.HAR.builder("har").from(),
-    SpecialFormats.ANY.builder("ANY").to(),
-  ];
+  public supportedFormats = [Formats.HAR.builder("har").from(), Formats.ZIP.builder("zip").to()];
   public ready = false;
 
   async init() {
@@ -54,14 +52,14 @@ class harHandler implements FormatHandler {
     inputFormat: FileFormat,
     outputFormat: FileFormat,
   ): Promise<FileData[]> {
-    const outputFiles: FileData[] = [];
-    for (const inputFile of inputFiles) {
-      const parent = extractedParent(inputFile, inputFiles.length > 1);
-      for (const { name, bytes } of this.extractResponses(inputFile)) {
-        if (bytes.length) outputFiles.push({ ...splitPath(name, parent), bytes });
-      }
-    }
-    return outputFiles;
+    return Promise.all(
+      inputFiles.map(async (inputFile) => {
+        const entries = this.extractResponses(inputFile)
+          .filter(({ bytes }) => bytes.length)
+          .map(({ name, bytes }) => ({ ...splitPath(name), bytes }));
+        return { name: changeExt(inputFile.name, "zip"), bytes: await writeZip(entries) };
+      }),
+    );
   }
 }
 

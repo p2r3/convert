@@ -1,12 +1,11 @@
 import type { FileData, FileFormat, FormatHandler } from "../FormatHandler.ts";
-import Formats, { Category, SpecialFormats } from "src/Formats.ts";
+import Formats, { Category } from "src/Formats.ts";
 import SevenZip from "built/7z/7zz.js";
 import sevenZipWasmUrl from "built/7z/7zz.wasm?url";
 import mime from "mime";
 import normalizeMimeType from "src/normalizeMimeType.ts";
 import type { ConvertContext } from "src/ui/ProgressStore.js";
-import { changeExt, stripExt } from "src/common/index.ts";
-import { extractedParent, filePath, joinPath, splitPath } from "src/common/path.ts";
+import { changeExt } from "src/common/index.ts";
 
 // formats where -mx changes anything; tar and wim only store
 const COMPRESSED_FORMATS = ["7z", "zip", "gzip", "bzip2", "xz"];
@@ -91,9 +90,6 @@ class sevenZipHandler implements FormatHandler {
       ...this.supportedFormats.filter((f) => !priority.includes(f.internal)),
     ];
 
-    // Packs anything; extracting yields whatever the archive contains
-    this.supportedFormats.push(SpecialFormats.ANY.builder("ANY").lossless().fromTo());
-
     this.ready = true;
   }
 
@@ -119,43 +115,6 @@ class sevenZipHandler implements FormatHandler {
         },
       });
     };
-
-    if (outputFormat.mime === SpecialFormats.ANY.mime) {
-      // Extract the archive and return its contents.
-      // The converter detects what the files actually are and continues from there.
-      let i = 0;
-      for (const inputFile of inputFiles) {
-        ctx?.progress(`Extracting ${inputFile.name}...`, i / inputFiles.length);
-        ctx?.log(`Extracting ${inputFile.name}...`);
-        const sevenZip = await createSevenZip();
-
-        sevenZip.FS.writeFile(inputFile.name, inputFile.bytes);
-        sevenZip.callMain(["x", inputFile.name, "-odata"]);
-
-        const parent = extractedParent(inputFile, inputFiles.length > 1);
-        const walk = (dir: string, rel: string) => {
-          const names: string[] = sevenZip.FS.readdir(dir);
-          const entries = names.filter((entry) => entry !== "." && entry !== "..").toSorted();
-          for (const entry of entries) {
-            const path = `${dir}/${entry}`;
-            const relPath = joinPath(rel, entry);
-            if (sevenZip.FS.isDir(sevenZip.FS.stat(path, false).mode)) {
-              walk(path, relPath);
-              continue;
-            }
-            const bytes = sevenZip.FS.readFile(path);
-            if (!bytes.length) continue; // empty files would fail the whole step
-            outputFiles.push({ ...splitPath(relPath, parent), bytes });
-          }
-        };
-        walk("data", "");
-        i++;
-      }
-
-      ctx?.progress("Complete!", 1);
-      ctx?.log(`SevenZip extracted ${outputFiles.length} files.`);
-      return outputFiles;
-    }
 
     if (
       !this.supportedFormats.some(
@@ -215,8 +174,9 @@ class sevenZipHandler implements FormatHandler {
         );
       }
     } else if (
-      inputFormat.mime !== SpecialFormats.ANY.mime &&
-      this.supportedFormats.some((format) => format.internal === inputFormat.internal)
+      this.supportedFormats.some(
+        (format) => format.from && format.internal === inputFormat.internal,
+      )
     ) {
       // Archive-to-archive conversion
       let i = 0;
@@ -242,46 +202,7 @@ class sevenZipHandler implements FormatHandler {
         i++;
       }
     } else {
-      // anything-to-archive conversion
-      ctx?.progress(`Creating ${outputFormat.name}...`, 0.5);
-      ctx?.log(`Creating ${outputFormat.name} from ${inputFiles.length} files...`);
-      const sevenZip = await createSevenZip();
-
-      // Prevent just zipping another archive file and calling that conversion.
-      if (
-        inputFormat.category &&
-        outputFormat.category &&
-        (inputFormat.category === Category.ARCHIVE ||
-          inputFormat.category.includes(Category.ARCHIVE)) &&
-        (outputFormat.category === Category.ARCHIVE ||
-          outputFormat.category.includes(Category.ARCHIVE))
-      ) {
-        throw new Error(
-          `sevenZipHandler cannot convert from ${inputFormat.mime} to ${outputFormat.mime}`,
-        );
-      }
-
-      sevenZip.FS.mkdir("data");
-      sevenZip.FS.chdir("data");
-      for (const file of inputFiles) {
-        const { name, path } = splitPath(filePath(file));
-        if (path) sevenZip.FS.mkdirTree(path, 0o777);
-        sevenZip.FS.writeFile(joinPath(path, name), file.bytes);
-      }
-
-      const baseName = stripExt(inputFiles[0].name);
-      const name =
-        inputFiles.length === 1
-          ? baseName + `.${outputFormat.extension}`
-          : `archive.${outputFormat.extension}`;
-
-      ctx?.log(`Compiling archive ${name}...`);
-      sevenZip.callMain(["a", "../" + name, ...levelArgs]);
-      sevenZip.FS.chdir("..");
-
-      const bytes = sevenZip.FS.readFile(name);
-
-      outputFiles.push({ bytes, name });
+      throw new TypeError(`sevenZipHandler cannot convert from ${inputFormat.mime}`);
     }
 
     ctx?.progress("Complete!", 1);

@@ -1,7 +1,8 @@
 import type { FileData, FileFormat, FormatHandler } from "../FormatHandler.ts";
-import Formats, { SpecialFormats } from "src/Formats.ts";
+import Formats from "src/Formats.ts";
 import { changeExt, decode, encode } from "src/common/index.ts";
-import { extractedParent, filePath, splitPath } from "src/common/path.ts";
+import { filePath, splitPath } from "src/common/path.ts";
+import { readZip, writeZip } from "src/common/zip.ts";
 
 function read_lendian_4(a: number, b: number, c: number, d: number): number {
   return a + b * Math.pow(16, 2) + c * Math.pow(16, 4) + d * Math.pow(16, 6);
@@ -34,7 +35,7 @@ class brarchiveHandler implements FormatHandler {
   public readonly name = "brarchive";
   public supportedFormats = [
     Formats.BRARCHIVE.builder("brarchive").lossless().fromTo(),
-    SpecialFormats.ANY.builder("ANY").lossless().fromTo(),
+    Formats.ZIP.builder("zip").lossless().fromTo(),
   ];
   public ready = false;
 
@@ -49,7 +50,7 @@ class brarchiveHandler implements FormatHandler {
   ): Promise<FileData[]> {
     const outputFiles: FileData[] = [];
 
-    if (inputFormat.internal === "brarchive" && outputFormat.mime === SpecialFormats.ANY.mime) {
+    if (inputFormat.internal === "brarchive" && outputFormat.internal === "zip") {
       // Thanks to @santiago046's documentation
 
       const file_entry_size = 1 + 247 + 4 + 4; // the size of a single FileEntry
@@ -111,18 +112,16 @@ class brarchiveHandler implements FormatHandler {
           });
         }
 
-        // Extract everything; the converter detects what the files are.
-        const parent = extractedParent(file, inputFiles.length > 1);
-        for (const ar_file of archiveFiles) {
-          if (ar_file.bytes.length === 0) continue;
-          outputFiles.push({ ...splitPath(ar_file.name, parent), bytes: ar_file.bytes });
-        }
+        // Repack everything as a zip.
+        const entries = archiveFiles
+          .filter((ar_file) => ar_file.bytes.length)
+          .map((ar_file) => ({ ...splitPath(ar_file.name), bytes: ar_file.bytes }));
+        outputFiles.push({ name: changeExt(file.name, "zip"), bytes: await writeZip(entries) });
       }
-    } else if (outputFormat.internal === "brarchive" && inputFormat.internal !== "brarchive") {
-      // Pack all inputs into one archive. Mostly JSON in practice, but any bytes are fine.
-      const working_files: { [key: string]: FileData[] } = {
-        "Unnamed.brarchive": inputFiles,
-      };
+    } else if (outputFormat.internal === "brarchive" && inputFormat.internal === "zip") {
+      // Each zip becomes one archive. Mostly JSON in practice, but any bytes are fine.
+      const working_files: { [key: string]: FileData[] } = {};
+      for (const file of inputFiles) working_files[file.name] = await readZip(file.bytes);
 
       // Iterate through each collection of files.
       for (const key in working_files) {
