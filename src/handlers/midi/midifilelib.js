@@ -1482,32 +1482,43 @@ export function pngToMidi(pixels, imageWidth, imageHeight) {
 
   const numChunks = Math.ceil(imageWidth / CHUNK_COLS);
 
+  // Scale velocities so the loudest pixel maps to 127
+  let peak = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    peak = Math.max(peak, (pixels[i] + (pixels[i + 1] << 8)) / 65535);
+  }
+  const toVelocity = (amp) => Math.max(1, Math.min(127, Math.round((amp / (peak || 1)) * 127)));
+
   for (let chunk = 0; chunk < numChunks; chunk++) {
     const xStart = chunk * CHUNK_COLS;
     const xEnd = Math.min(xStart + CHUNK_COLS, imageWidth);
     const cols = xEnd - xStart;
     const tick = Math.round(tickFloat);
 
-    // Average amplitude per row across the chunk columns
+    // Average amplitude per row across the chunk columns (for note detection),
+    // and the peak (for velocity, so it doesn't depend on where in the chunk a note starts)
     const rowAmps = new Float32Array(imageHeight);
+    const rowPeaks = new Float32Array(imageHeight);
     for (let x = xStart; x < xEnd; x++) {
       for (let r = 0; r < imageHeight; r++) {
         const i = (r * imageWidth + x) * 4;
-        rowAmps[r] += (pixels[i] + (pixels[i + 1] << 8)) / 65535;
+        const amp = (pixels[i] + (pixels[i + 1] << 8)) / 65535;
+        rowAmps[r] += amp;
+        rowPeaks[r] = Math.max(rowPeaks[r], amp);
       }
     }
     for (let r = 0; r < imageHeight; r++) rowAmps[r] /= cols;
 
     // Per-note amplitude: max over the note's pixel row range
     const noteAmps = new Float32Array(128);
+    const notePeaks = new Float32Array(128);
     for (let n = MIDI_MIN; n <= MIDI_MAX; n++) {
       const rows = noteRows[n];
       if (!rows) continue;
-      let maxAmp = 0;
       for (let r = rows[0]; r <= rows[1]; r++) {
-        if (rowAmps[r] > maxAmp) maxAmp = rowAmps[r];
+        noteAmps[n] = Math.max(noteAmps[n], rowAmps[r]);
+        notePeaks[n] = Math.max(notePeaks[n], rowPeaks[r]);
       }
-      noteAmps[n] = maxAmp;
     }
 
     // Sort candidates above onset threshold by amplitude, keep top MAX_POLY
@@ -1522,7 +1533,7 @@ export function pngToMidi(pixels, imageWidth, imageHeight) {
     for (const [n, state] of activeNotes) {
       if (activeSet.has(n) && noteAmps[n] >= OFFSET_THRESH) {
         // Note still active - check for significant decay and retrigger if so
-        const newVel = Math.max(1, Math.min(127, Math.round(noteAmps[n] * 100 * 127))); // scale to match input scale
+        const newVel = toVelocity(notePeaks[n]);
         if (newVel <= state.velocity * DECAY_RATIO) {
           events.push({
             track: 0,
@@ -1565,7 +1576,7 @@ export function pngToMidi(pixels, imageWidth, imageHeight) {
     // Start new notes
     for (const n of activeSet) {
       if (!activeNotes.has(n)) {
-        const velocity = Math.max(1, Math.min(127, Math.round(noteAmps[n] * 1000 * 127))); // scale to match input scale
+        const velocity = toVelocity(notePeaks[n]);
         events.push({
           track: 0,
           tick,
