@@ -3,13 +3,14 @@ import "./index.css";
 import { useState, useMemo, useCallback, useEffect, useRef } from "preact/hooks";
 import {
   ConversionOptions,
+  FormatListVersion,
   SelectedFiles,
   type ConversionOption,
   type ConversionOptionsMap,
 } from "src/main";
 import { Mode, ModeEnum } from "src/ui/SettingsStore";
 import { getExt, stripExt } from "src/common/index.ts";
-import { formatIdentifier, type FileData } from "src/FormatHandler";
+import { formatIdentifier, sameFormat, type FileData } from "src/FormatHandler";
 import { detectFormatMatches } from "src/detectFormat";
 
 import ConversionHeader from "src/ui/components/Conversion/ConversionHeader";
@@ -65,7 +66,7 @@ function countAvailableFormats(
 }
 
 function getConversionOptions(): ConversionOptionsMap {
-  if (ConversionOptions.size) return ConversionOptions;
+  if (ConversionOptions.size) return new Map(ConversionOptions);
   throw new Error("Can't build format list!", { cause: "UI got empty global format list" });
 }
 
@@ -110,7 +111,7 @@ export default function Conversion() {
   const actionBarRef = useRef<HTMLDivElement>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const previousStep = useRef<ConversionStep | null>(null);
-  const allOptions = getConversionOptions();
+  const allOptions = useMemo(getConversionOptions, [FormatListVersion.value]);
   const files = useMemo(() => Object.values(SelectedFiles.value), [SelectedFiles.value]);
   const firstFile = files[0];
   const isAdvanced = Mode.value === ModeEnum.Advanced;
@@ -278,7 +279,17 @@ export default function Conversion() {
 
       if (!output) {
         setRunState("error");
-        setRunDetail("Could not find a valid conversion route between these formats.");
+        const [format, { name }] = toOption;
+        const unavailable =
+          isAdvanced &&
+          ![...ConversionOptions].some(
+            ([f, handler]) => handler.name === name && f.to && sameFormat(f, format),
+          );
+        setRunDetail(
+          unavailable
+            ? `${name} can't convert to ${format.format.toUpperCase()} right now. Check the log for details.`
+            : "Could not find a valid conversion route between these formats.",
+        );
         return;
       }
 

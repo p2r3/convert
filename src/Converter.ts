@@ -2,8 +2,10 @@ import "./polyfills.ts";
 import * as comlink from "comlink";
 import {
   sameFormat,
+  stripHandler,
   type ConvertPathNode,
   type FileData,
+  type FormatHandler,
   type HandlerDefinition,
 } from "./FormatHandler";
 import { SpecialFormats } from "./Formats";
@@ -19,19 +21,22 @@ if (!("window" in globalThis)) {
   });
 }
 
+export interface ConvertResult {
+  /** Missing if the handler turned out not to support the requested step. */
+  files?: FileData[];
+  /**
+   * What the handler really supports, if that's not what its definition said.
+   * Has no formats if it failed to initialize.
+   */
+  updatedDef?: HandlerDefinition;
+}
+
 export class Converter {
   public name: string;
-  private defs?: HandlerDefinition[];
 
   public constructor(name: string, baseUrl: string) {
     this.name = name;
     globalThis.baseUrl = baseUrl;
-  }
-
-  public init(defs: HandlerDefinition[]) {
-    console.debug(`Initializing converter ${this.name}...`);
-    this.defs = defs;
-    console.debug(`Converter ${this.name} ready.`);
   }
 
   public async doConvert(
@@ -40,7 +45,7 @@ export class Converter {
     inputFiles: FileData[],
     { currentStep, totalSteps }: { currentStep: number; totalSteps: number },
     port: MessagePort,
-  ): Promise<FileData[]> {
+  ): Promise<ConvertResult> {
     const controller = new AbortController();
     port.addEventListener("message", ({ data }) => {
       if (data === "abort") controller.abort();
@@ -54,54 +59,61 @@ export class Converter {
     );
 
     try {
-      if (!this.defs) throw new Error("Converter not ready.");
-      const def = this.defs.find((handler) => handler.name === handlerDef.name);
-      if (!def) throw new Error(`Handler "${handlerDef.name}" not found.`);
-
-      if (!def.supportedFormats)
-        throw new Error(`Handler "${def.name}" doesn't support any formats.`);
-
-      const inputFormat =
-        def.supportedFormats.find((c) => c.from && sameFormat(c, path[0].format)) ??
-        (def.supportedFormats.some((c) => c.from && sameFormat(c, SpecialFormats.ANY))
-          ? path[0].format
-          : undefined);
-
-      if (!inputFormat)
-        throw new Error(
-          `Handler "${def.name}" doesn't support the "${path[0].format.format}" format.`,
+      let handler: FormatHandler;
+      try {
+        handler = await getHandler(handlerDef.name);
+        if (!handler.ready) {
+          ctx.log(`Initializing ${handlerDef.name}...`);
+          await handler.init();
+          if (!handler.ready) throw new Error("Not ready after init.");
+        }
+      } catch (e) {
+        console.error(`Error while initializing ${handlerDef.name}:`, e);
+        ctx.log(
+          `${handlerDef.name} failed to initialize, reload the page to try again: ${e instanceof Error ? e.message : String(e)}`,
+          "warn",
         );
+        return { updatedDef: { ...handlerDef, supportedFormats: [] } };
+      }
+      await ctx.checkpoint();
 
-      const outputFormat =
-        def.supportedFormats.find(
-          (c) => c.to && sameFormat(c, path[1].format) && c.internal === path[1].format.internal,
-        ) ?? path[1].format;
+      // update the definition
+      const formats = handler.supportedFormats ?? [];
+      const updatedDef =
+        JSON.stringify(formats) === JSON.stringify(handlerDef.supportedFormats ?? [])
+          ? undefined
+          : stripHandler(handler);
+      const [from, to] = path.map((node) => node.format);
+      const inputFormat =
+        formats.find((c) => c.from && sameFormat(c, from)) ??
+        (formats.some((c) => c.from && sameFormat(c, SpecialFormats.ANY)) ? from : undefined);
+      const outputs = formats.filter((c) => c.to && sameFormat(c, to));
+      const outputFormat = outputs.find((c) => c.internal === to.internal) ?? outputs[0];
+      if (!inputFormat || !outputFormat) {
+        ctx.log(
+          `${handlerDef.name} can't convert ${from.format} → ${to.format} in this browser`,
+          "warn",
+        );
+        return { updatedDef };
+      }
+
       ctx.options = sanitizeOptions(outputFormat, path[1].options);
       const dropped = Object.keys(path[1].options ?? {}).filter((key) => !(key in ctx.options));
       if (dropped.length)
         ctx.log(
-          `${def.name} can't apply ${dropped.join(", ")} when converting to ${outputFormat.format}, ignoring.`,
+          `${handlerDef.name} can't apply ${dropped.join(", ")} when converting to ${outputFormat.format}, ignoring.`,
           "warn",
         );
-
-      const handler = await getHandler(def.name);
-
-      if (!handler.ready) {
-        ctx.log(`Initializing ${def.name}...`);
-        await handler.init();
-        if (!handler.ready) throw new Error(`Handler "${def.name}" not ready after init.`);
-      }
-      await ctx.checkpoint();
 
       ctx.log(
         `Converting ${path[0].format.format} → ${path[1].format.format} using ${this.name} converter`,
       );
       ctx.progress(
-        `${def.name}: ${path[0].format.format} → ${path[1].format.format}`,
+        `${handlerDef.name}: ${path[0].format.format} → ${path[1].format.format}`,
         (currentStep - 1) / totalSteps,
       );
 
-      let outputFiles = await handler.doConvert(inputFiles, inputFormat, path[1].format, ctx);
+      let outputFiles = await handler.doConvert(inputFiles, inputFormat, outputFormat, ctx);
 
       // guess the folders
       if (
@@ -119,7 +131,7 @@ export class Converter {
       if (inputFiles.length !== 0 && outputFiles.length === 0)
         throw new Error("No files produced.");
 
-      return comlink.transfer(outputFiles, [
+      return comlink.transfer({ files: outputFiles, updatedDef }, [
         ...new Set([...outputFiles].map((file) => file.bytes.buffer)),
       ]);
     } finally {

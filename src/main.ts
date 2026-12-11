@@ -27,6 +27,9 @@ export type ConversionOption = ConversionOptionsMap extends Map<infer K, infer V
 
 export const ConversionOptions: ConversionOptionsMap = new Map();
 
+/** Goes up whenever the known formats change, which also invalidates running path searches. */
+export const FormatListVersion = signal(0);
+
 export const SelectedFiles = signal<FileRecord>({});
 
 export function goToUploadHome(): void {
@@ -86,13 +89,11 @@ async function getOrCreateConversionWorker(handler: HandlerName) {
   let worker: Worker | undefined;
   promise = (async () => {
     if (!window.baseUrl) throw new Error("must have baseurl on window!");
-    if (!window.handlerDefs.length) throw new Error("handler defs must be initialized!");
 
     worker = new ConverterWorker();
     const RemoteConverter = comlink.wrap<typeof Converter>(worker);
     const name = `web_worker_${handler}`;
     const converter = await new RemoteConverter(name, window.baseUrl);
-    await converter.init(window.handlerDefs);
     return { converter, worker, name };
   })();
   promise.catch(() => {
@@ -128,12 +129,8 @@ async function initGraph() {
 
 DataSaver.subscribe(() => void initGraph());
 
-async function buildOptionList() {
+function updateConversionOptions() {
   ConversionOptions.clear();
-
-  await graphReady;
-  await ensureDefinitions(window.handlerDefs);
-
   for (const handler of window.handlerDefs) {
     if (!handler.supportedFormats) {
       console.warn(`Handler "${handler.name}" doesn't support any formats`);
@@ -145,13 +142,31 @@ async function buildOptionList() {
       ConversionOptions.set(format, handler);
     }
   }
+  FormatListVersion.value++;
+}
+
+/**
+ * Corrects a definition that didn't match what the handler supports. A handler that failed to
+ * initialize has no formats left, so nothing uses it again until the page is reloaded.
+ */
+async function replaceDefinition(updatedDef: HandlerDefinition) {
+  window.handlerDefs = window.handlerDefs.map((def) =>
+    def.name === updatedDef.name ? updatedDef : def,
+  );
+  updateConversionOptions();
+  await initGraph();
+  if (!updatedDef.supportedFormats?.length) await tryKillConversionWorker(updatedDef.name);
+}
+
+async function buildOptionList() {
+  await graphReady;
+  await ensureDefinitions(window.handlerDefs);
+  updateConversionOptions();
 
   handlerSizes = await fetch("handler-sizes.json")
     .then((r) => (r.ok ? r.json() : {}))
     .catch(() => ({}));
   await initGraph();
-
-  converterMain.init(window.handlerDefs);
 
   LoadingToolsText.value = undefined;
 }
@@ -210,7 +225,9 @@ async function attemptConvertPath(
     if (!abort) abort = ProgressStore.controller.signal;
     abort.throwIfAborted();
 
-    const handlerDef = path[i + 1].handler;
+    // The path may have been made before the definition was updated.
+    const { name } = path[i + 1].handler;
+    const handlerDef = window.handlerDefs.find((def) => def.name === name) ?? path[i + 1].handler;
     const channel = new MessageChannel();
     const sendAbort = () => channel.port1.postMessage("abort");
     abort.addEventListener("abort", sendAbort, { once: true });
@@ -256,7 +273,17 @@ async function attemptConvertPath(
         throw new DOMException("This operation was aborted", "AbortError");
       }
 
-      files = result;
+      if (result.updatedDef) {
+        // A cancelled conversion says nothing about the handler.
+        abort.throwIfAborted();
+        await replaceDefinition(result.updatedDef);
+      }
+      if (!result.files) {
+        await markDeadEnd(path.slice(0, i + 2));
+        return null;
+      }
+
+      files = result.files;
     } catch (e) {
       if (e instanceof Error && e.name === "AbortError") {
         throw e;
@@ -417,6 +444,7 @@ async function searchAndConvert(
   search: SearchContext,
 ): Promise<{ files: FileData[]; path: ConvertPathNode[] } | null> {
   const { abort, depth, settings, strict } = search;
+  const version = FormatListVersion.value;
   const cancel = new MessageChannel();
   const sendCancel = () => cancel.port1.postMessage("abort");
   if (abort.aborted) sendCancel();
@@ -432,6 +460,9 @@ async function searchAndConvert(
       comlink.transfer(cancel.port2, [cancel.port2]),
     );
     while (true) {
+      // The graph was rebuilt, so this search is no longer valid.
+      if (FormatListVersion.value !== version)
+        return await searchAndConvert(files, from, to, search);
       const { value: path, done } = await paths.next();
       abort.throwIfAborted();
       if (done) return null;
