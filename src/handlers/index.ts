@@ -16,6 +16,8 @@ const HANDLERS = {
   canvasToBlob: {},
   svgToBlob: {},
   vectorDrawable: {},
+  geoJson: {},
+  geojson: { import: "geojsonHandler", from: "./geojsonAlias.ts" },
   meyda: {},
   htmlEmbed: {},
   htmlToSvg: {},

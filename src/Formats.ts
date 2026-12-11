@@ -135,6 +135,7 @@ const Formats = {
 
   // data
   JSON: new FormatDefinition("JavaScript Object Notation", "json", "json", "application/json", Category.DATA),
+  GEOJSON: new FormatDefinition("GeoJSON", "geojson", "geojson", "application/geo+json", Category.DATA),
   JSONL: new FormatDefinition("JSON Lines", "jsonl", "jsonl", "application/jsonl", Category.DATA),
   JSON5: new FormatDefinition("JSON5", "json5", "json5", "application/json5", Category.DATA),
   JSONC: new FormatDefinition("JSON Comments", "jsonc", "jsonc", "application/jsonc", Category.DATA),
