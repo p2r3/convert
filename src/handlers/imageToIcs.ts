@@ -277,7 +277,7 @@ class imageToIcsHandler implements FormatHandler {
     if (!this.#bundle) {
       throw new InitializationError("Handler not initialized.");
     }
-    const { canvas, ctx: context } = this.#bundle;
+    const { canvas, canvasCtx } = this.#bundle;
 
     // name order, so video frames go in the right order from waterfalling
     const frames = inputFiles.toSorted((a, b) => collator.compare(filePath(a), filePath(b)));
@@ -289,11 +289,11 @@ class imageToIcsHandler implements FormatHandler {
       const image = await createImageBitmap(blob, { colorSpaceConversion: "none" });
       canvas.width = image.width;
       canvas.height = image.height;
-      context.fillStyle = "#fff";
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      context.drawImage(image, 0, 0);
+      canvasCtx.fillStyle = "#fff";
+      canvasCtx.fillRect(0, 0, canvas.width, canvas.height);
+      canvasCtx.drawImage(image, 0, 0);
       image.close();
-      const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+      const pixels = canvasCtx.getImageData(0, 0, canvas.width, canvas.height);
       lightness.push(cellLightness(pixels.data, canvas.width, canvas.height));
     }
     const weeks = shadeLevels(lightness);

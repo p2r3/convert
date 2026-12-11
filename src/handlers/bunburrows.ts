@@ -37,14 +37,14 @@ class bunburrowsHandler implements FormatHandler {
     inputFiles: FileData[],
     inputFormat: FileFormat,
     outputFormat: FileFormat,
-    convertCtx?: ConvertContext,
+    ctx?: ConvertContext,
   ): Promise<FileData[]> {
     const outputFiles: FileData[] = [];
 
     if (!this.#bundle) {
       throw new InitializationError("Handler not initialized.");
     }
-    const { canvas, ctx } = this.#bundle;
+    const { canvas, canvasCtx } = this.#bundle;
 
     for (const file of inputFiles) {
       let new_file_bytes = new Uint8Array(file.bytes);
@@ -314,8 +314,8 @@ class bunburrowsHandler implements FormatHandler {
         // Writes our results to the canvas
         const image_data = new ImageData(new Uint8ClampedArray(rgba), canvas.width, canvas.height);
 
-        ctx.putImageData(image_data, 0, 0);
-        const size = resolveSize(canvas.width, canvas.height, convertCtx?.options);
+        canvasCtx.putImageData(image_data, 0, 0);
+        const size = resolveSize(canvas.width, canvas.height, ctx?.options);
         resizeCanvas(this.#bundle, size, false); // keep the tiles sharp
 
         new_file_bytes = await canvasToBlob(this.#bundle, outputFormat.mime);

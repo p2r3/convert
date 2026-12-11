@@ -32,7 +32,7 @@ class rgbaHandler implements FormatHandler {
     if (!this.#bundle) {
       throw new InitializationError("Handler not initialized.");
     }
-    const { canvas, ctx } = this.#bundle;
+    const { canvas, canvasCtx } = this.#bundle;
 
     for (const file of inputFiles) {
       let new_file_bytes = new Uint8Array(file.bytes);
@@ -42,7 +42,7 @@ class rgbaHandler implements FormatHandler {
           // Some code copied from mcmap.ts
           await blobToCanvas(this.#bundle, file.bytes, inputFormat.mime);
 
-          const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const pixels = canvasCtx.getImageData(0, 0, canvas.width, canvas.height);
 
           new_file_bytes = new Uint8Array(pixels.data);
         } else if (outputFormat.internal === "rgb") {
@@ -144,7 +144,7 @@ class rgbaHandler implements FormatHandler {
             canvas.height,
           );
 
-          ctx.putImageData(image_data, 0, 0);
+          canvasCtx.putImageData(image_data, 0, 0);
 
           new_file_bytes = await canvasToBlob(this.#bundle, outputFormat.mime);
         } else {

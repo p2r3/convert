@@ -60,14 +60,14 @@ class canvasToBlobHandler implements FormatHandler {
     inputFiles: FileData[],
     inputFormat: FileFormat,
     outputFormat: FileFormat,
-    convertCtx?: ConvertContext,
+    ctx?: ConvertContext,
   ): Promise<FileData[]> {
-    const options = convertCtx?.options ?? {};
+    const options = ctx?.options ?? {};
     const quality = options.quality;
     if (!this.#bundle) {
       throw new InitializationError("Handler not initialized.");
     }
-    const { ctx, canvas } = this.#bundle;
+    const { canvasCtx, canvas } = this.#bundle;
 
     const outputFiles: FileData[] = [];
     for (const inputFile of inputFiles) {
@@ -78,11 +78,11 @@ class canvasToBlobHandler implements FormatHandler {
         const string = decode(inputFile.bytes);
         const lines = string.split("\n");
 
-        ctx.font = font;
+        canvasCtx.font = font;
 
         let maxLineWidth = 0;
         for (const line of lines) {
-          const width = ctx.measureText(line).width;
+          const width = canvasCtx.measureText(line).width;
           if (width > maxLineWidth) maxLineWidth = width;
         }
 
@@ -90,17 +90,17 @@ class canvasToBlobHandler implements FormatHandler {
         canvas.height = Math.floor(fontSize * lines.length + footerPadding);
 
         if (outputFormat.mime === "image/jpeg") {
-          ctx.fillStyle = "white";
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          canvasCtx.fillStyle = "white";
+          canvasCtx.fillRect(0, 0, canvas.width, canvas.height);
         }
-        ctx.fillStyle = "black";
-        ctx.strokeStyle = "white";
-        ctx.font = font;
+        canvasCtx.fillStyle = "black";
+        canvasCtx.strokeStyle = "white";
+        canvasCtx.font = font;
 
         for (let i = 0; i < lines.length; i++) {
           const line = lines[i];
-          ctx.fillText(line, 0, fontSize * (i + 1));
-          ctx.strokeText(line, 0, fontSize * (i + 1));
+          canvasCtx.fillText(line, 0, fontSize * (i + 1));
+          canvasCtx.strokeText(line, 0, fontSize * (i + 1));
         }
       } else {
         await blobToCanvas(this.#bundle, inputFile.bytes, inputFormat.mime);
@@ -108,7 +108,7 @@ class canvasToBlobHandler implements FormatHandler {
 
       let bytes: Uint8Array<ArrayBuffer>;
       if (outputFormat.mime === "text/plain") {
-        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const pixels = canvasCtx.getImageData(0, 0, canvas.width, canvas.height);
         bytes = encode(
           imageToText({
             width() {
@@ -131,11 +131,11 @@ class canvasToBlobHandler implements FormatHandler {
       } else {
         resizeCanvas(this.#bundle, resolveSize(canvas.width, canvas.height, options));
         if (outputFormat.mime === "image/jpeg") {
-          ctx.save();
-          ctx.globalCompositeOperation = "destination-over";
-          ctx.fillStyle = "white";
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.restore();
+          canvasCtx.save();
+          canvasCtx.globalCompositeOperation = "destination-over";
+          canvasCtx.fillStyle = "white";
+          canvasCtx.fillRect(0, 0, canvas.width, canvas.height);
+          canvasCtx.restore();
         }
         bytes = await canvasToBlob(
           this.#bundle,

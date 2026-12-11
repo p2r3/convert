@@ -49,19 +49,19 @@ class aperturePictureHandler implements FormatHandler {
       if (!this.#bundle) {
         throw new InitializationError("Handler not initialized.");
       }
-      const { canvas, ctx } = this.#bundle;
+      const { canvas, canvasCtx } = this.#bundle;
       for (const inputFile of inputFiles) {
         const blob = new Blob([inputFile.bytes], { type: inputFormat.mime });
         const image = await createImageBitmap(blob);
         try {
-          ctx.fillStyle = "white";
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+          canvasCtx.fillStyle = "white";
+          canvasCtx.fillRect(0, 0, canvas.width, canvas.height);
+          canvasCtx.drawImage(image, 0, 0, canvas.width, canvas.height);
         } finally {
           image.close();
         }
 
-        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const pixels = canvasCtx.getImageData(0, 0, canvas.width, canvas.height);
         const data = new Uint8Array(pixels.width * pixels.height);
         for (let i = 0; i < data.length; i++) {
           const brightness = rgbaToGrayscale(

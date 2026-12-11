@@ -28,17 +28,17 @@ class svgToBlobHandler implements FormatHandler {
     inputFiles: FileData[],
     inputFormat: FileFormat,
     outputFormat: FileFormat,
-    convertCtx?: ConvertContext,
+    ctx?: ConvertContext,
   ): Promise<FileData[]> {
-    const options = convertCtx?.options;
+    const options = ctx?.options;
     if (!this.#bundle) {
       throw new InitializationError("Handler not initialized.");
     }
-    const { canvas, ctx } = this.#bundle;
+    const { canvas, canvasCtx } = this.#bundle;
 
     const outputFiles: FileData[] = [];
     for (const inputFile of inputFiles) {
-      await convertCtx?.checkpoint();
+      await ctx?.checkpoint();
       // avoid the "Tainted canvases may not be exported" error
       const url = `data:${inputFormat.mime};base64,${inputFile.bytes.toBase64()}`;
 
@@ -53,10 +53,10 @@ class svgToBlobHandler implements FormatHandler {
       canvas.width = width;
       canvas.height = height;
       if (outputFormat.mime === "image/jpeg") {
-        ctx.fillStyle = "white";
-        ctx.fillRect(0, 0, width, height);
+        canvasCtx.fillStyle = "white";
+        canvasCtx.fillRect(0, 0, width, height);
       }
-      ctx.drawImage(image, 0, 0, width, height);
+      canvasCtx.drawImage(image, 0, 0, width, height);
 
       const bytes = await canvasToBlob(this.#bundle, outputFormat.mime);
       const name = changeExt(inputFile.name, outputFormat.extension);

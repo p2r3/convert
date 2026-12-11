@@ -34,14 +34,14 @@ class svgTraceHandler implements FormatHandler {
     inputFiles: FileData[],
     inputFormat: FileFormat,
     outputFormat: FileFormat,
-    convertCtx?: ConvertContext,
+    ctx?: ConvertContext,
   ): Promise<FileData[]> {
     if (outputFormat.internal !== "svg")
       throw new TypeError(`Unsupported output format: ${outputFormat.internal}`);
 
     const outputFiles: FileData[] = [];
-    const preset = stringOption(convertCtx?.options, "preset");
-    const colors = numberOption(convertCtx?.options, "colors");
+    const preset = stringOption(ctx?.options, "preset");
+    const colors = numberOption(ctx?.options, "colors");
     const options = {
       ...imageTracer.optionpresets[preset !== undefined && isPreset(preset) ? preset : "default"],
       ...(colors === undefined ? {} : { numberofcolors: colors }),
@@ -50,8 +50,8 @@ class svgTraceHandler implements FormatHandler {
     for (const inputFile of inputFiles) {
       const bundle = createCanvas();
       await blobToCanvas(bundle, inputFile.bytes, inputFormat.mime);
-      const { canvas, ctx } = bundle;
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const { canvas, canvasCtx } = bundle;
+      const imageData = canvasCtx.getImageData(0, 0, canvas.width, canvas.height);
       const traced = imageTracer.imageDataToSVG(imageData, options); // return the full svg string
       const name = changeExt(inputFile.name, "svg");
       const bytes = encode(traced);

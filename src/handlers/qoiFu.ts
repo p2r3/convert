@@ -65,7 +65,7 @@ class qoiFuHandler implements FormatHandler {
     if (!this.#bundle) {
       throw new InitializationError("Handler not initialized.");
     }
-    const { canvas, ctx } = this.#bundle;
+    const { canvas, canvasCtx } = this.#bundle;
 
     const outputFiles: FileData[] = [];
 
@@ -85,7 +85,7 @@ class qoiFuHandler implements FormatHandler {
         const width = canvas.width;
         const height = canvas.height;
 
-        const imageData = ctx.getImageData(0, 0, width, height);
+        const imageData = canvasCtx.getImageData(0, 0, width, height);
         const pixelBuffer = qoiFuHandler.rgbaToArgb(imageData.data);
 
         const qoiEncoder = new QOIEncoder();
@@ -115,7 +115,7 @@ class qoiFuHandler implements FormatHandler {
 
         canvas.width = width;
         canvas.height = height;
-        ctx.putImageData(imageData, 0, 0);
+        canvasCtx.putImageData(imageData, 0, 0);
 
         const bytes = await canvasToBlob(this.#bundle, outputFormat.mime);
         const name = changeExt(inputFile.name, outputFormat.extension);

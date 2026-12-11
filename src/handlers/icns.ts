@@ -141,12 +141,12 @@ class icnsHandler implements FormatHandler {
 
   async #canvasToPngBytes(size: number, bitmap: ImageBitmap): Promise<Uint8Array<ArrayBuffer>> {
     if (!this.#bundle) throw new InitializationError("Handler not initialized.");
-    const { canvas, ctx } = this.#bundle;
+    const { canvas, canvasCtx } = this.#bundle;
 
     canvas.width = size;
     canvas.height = size;
-    ctx.clearRect(0, 0, size, size);
-    ctx.drawImage(bitmap, 0, 0, size, size);
+    canvasCtx.clearRect(0, 0, size, size);
+    canvasCtx.drawImage(bitmap, 0, 0, size, size);
 
     const bytes = await canvasToBlob(this.#bundle, "image/png");
 

@@ -29,7 +29,7 @@ class xcfHandler implements FormatHandler {
     if (!this.ready || !this.#bundle) {
       throw new InitializationError("Handler not initialized.");
     }
-    const { canvas, ctx } = this.#bundle;
+    const { canvas, canvasCtx } = this.#bundle;
 
     const outputFiles: FileData[] = [];
 
@@ -56,11 +56,11 @@ class xcfHandler implements FormatHandler {
 
         canvas.width = layer.width;
         canvas.height = layer.height;
-        ctx.clearRect(0, 0, layer.width, layer.height);
+        canvasCtx.clearRect(0, 0, layer.width, layer.height);
 
         const pixel_data = xcf.getLayerPixels(i);
 
-        const image_data = ctx.createImageData(layer.width, layer.height);
+        const image_data = canvasCtx.createImageData(layer.width, layer.height);
 
         for (let y = 0; y < layer.height; y++) {
           for (let x = 0; x < layer.width; x++) {
@@ -80,7 +80,7 @@ class xcfHandler implements FormatHandler {
           }
         }
 
-        ctx.putImageData(image_data, 0, 0);
+        canvasCtx.putImageData(image_data, 0, 0);
 
         const bytes = await canvasToBlob(this.#bundle, "image/png");
 

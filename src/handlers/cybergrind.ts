@@ -31,7 +31,7 @@ class cybergrindHandler implements FormatHandler {
     if (!this.#bundle) {
       throw new InitializationError("Handler not initialized.");
     }
-    const { canvas, ctx } = this.#bundle;
+    const { canvas, canvasCtx } = this.#bundle;
 
     for (const file of inputFiles) {
       // take img and load
@@ -41,8 +41,8 @@ class cybergrindHandler implements FormatHandler {
       // make canvas with 16x16
       canvas.width = 16;
       canvas.height = 16;
-      ctx.drawImage(image, 0, 0, 16, 16);
-      const pixels = ctx.getImageData(0, 0, 16, 16);
+      canvasCtx.drawImage(image, 0, 0, 16, 16);
+      const pixels = canvasCtx.getImageData(0, 0, 16, 16);
 
       // mcmap's canvas logic used as a base!
 

@@ -38,12 +38,12 @@ class meydaHandler implements FormatHandler {
     inputFiles: FileData[],
     inputFormat: FileFormat,
     outputFormat: FileFormat,
-    convertCtx?: ConvertContext,
+    ctx?: ConvertContext,
   ): Promise<FileData[]> {
     if (!this.ready || !this.#bundle) {
       throw new InitializationError("Handler not initialized.");
     }
-    const { canvas, ctx } = this.#bundle;
+    const { canvas, canvasCtx } = this.#bundle;
     const outputFiles: FileData[] = [];
 
     const inputIsImage = inputFormat.internal === "image";
@@ -59,7 +59,7 @@ class meydaHandler implements FormatHandler {
     }
 
     if (inputIsImage) {
-      const sampleRate = convertCtx?.options.sampleRate ?? SAMPLE_RATE;
+      const sampleRate = ctx?.options.sampleRate ?? SAMPLE_RATE;
       for (const inputFile of inputFiles) {
         const blob = new Blob([inputFile.bytes], { type: inputFormat.mime });
 
@@ -76,9 +76,9 @@ class meydaHandler implements FormatHandler {
 
         canvas.width = imageWidth;
         canvas.height = imageHeight;
-        ctx.drawImage(image, 0, 0, imageWidth, imageHeight);
+        canvasCtx.drawImage(image, 0, 0, imageWidth, imageHeight);
 
-        const imageData = ctx.getImageData(0, 0, imageWidth, imageHeight);
+        const imageData = canvasCtx.getImageData(0, 0, imageWidth, imageHeight);
         const pixelBuffer = imageData.data as Uint8ClampedArray;
 
         const audioData = new Float32Array(imageWidth * hopSize + bufferSize);
@@ -204,7 +204,7 @@ class meydaHandler implements FormatHandler {
             pixels[pixelIndex + 3] = 0xff;
           }
           const imageData = new ImageData(pixels, 1, imageHeight);
-          ctx.putImageData(imageData, i, 0);
+          canvasCtx.putImageData(imageData, i, 0);
         }
 
         const bytes = await canvasToBlob(this.#bundle, outputFormat.mime);

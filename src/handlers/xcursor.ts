@@ -29,7 +29,7 @@ class xcursorHandler implements FormatHandler {
     if (!this.ready || !this.#bundle) {
       throw new InitializationError("Handler not initialized.");
     }
-    const { canvas, ctx } = this.#bundle;
+    const { canvas, canvasCtx } = this.#bundle;
     if (
       inputFormat.internal !== "xcur" ||
       outputFormat.internal === "xcur" ||
@@ -88,7 +88,7 @@ class xcursorHandler implements FormatHandler {
         canvas.height = height;
 
         const imageData = new ImageData(pixels, width, height);
-        ctx.putImageData(imageData, 0, 0);
+        canvasCtx.putImageData(imageData, 0, 0);
 
         const bytes = await canvasToBlob(this.#bundle, outputFormat.mime);
         const name = `${inputFile.name}_${i}.${outputFormat.extension}`;

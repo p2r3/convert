@@ -9,7 +9,7 @@ import type { ConvertContext } from "src/ui/ProgressStore.ts";
 
 type CanvasAndContext = {
   canvas: OffscreenCanvas;
-  context: OffscreenCanvasRenderingContext2D;
+  canvasCtx: OffscreenCanvasRenderingContext2D;
 };
 
 class WorkerCanvasFactory {
@@ -18,9 +18,9 @@ class WorkerCanvasFactory {
       Math.max(1, Math.floor(width)),
       Math.max(1, Math.floor(height)),
     );
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("Could not create PDF rendering context");
-    return { canvas, context };
+    const canvasCtx = canvas.getContext("2d");
+    if (!canvasCtx) throw new Error("Could not create PDF rendering context");
+    return { canvas, canvasCtx };
   }
 
   reset({ canvas }: CanvasAndContext, width: number, height: number) {
@@ -84,7 +84,7 @@ class pdfjsHandler implements FormatHandler {
               canvas: null,
               // PDF.js accepts an OffscreenCanvas context, but its types only list DOM contexts.
               // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-              canvasContext: target.context as unknown as CanvasRenderingContext2D,
+              canvasContext: target.canvasCtx as unknown as CanvasRenderingContext2D,
               viewport,
               transform: [width / viewport.width, 0, 0, height / viewport.height, 0, 0],
               background: "rgb(255,255,255)",

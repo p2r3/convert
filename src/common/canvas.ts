@@ -1,6 +1,9 @@
 import type { ConvertOptions } from "src/Settings.ts";
 
-export type CanvasBundle = { canvas: OffscreenCanvas; ctx: OffscreenCanvasRenderingContext2D };
+export type CanvasBundle = {
+  canvas: OffscreenCanvas;
+  canvasCtx: OffscreenCanvasRenderingContext2D;
+};
 
 export function createCanvas(
   width: number = 0,
@@ -8,9 +11,9 @@ export function createCanvas(
   cpu: boolean = true,
 ): CanvasBundle {
   const canvas = new OffscreenCanvas(width, height);
-  const ctx = canvas.getContext("2d", { willReadFrequently: cpu });
-  if (!ctx) throw new Error("Could not create canvas context.");
-  return { canvas, ctx };
+  const canvasCtx = canvas.getContext("2d", { willReadFrequently: cpu });
+  if (!canvasCtx) throw new Error("Could not create canvas context.");
+  return { canvas, canvasCtx };
 }
 
 export async function canvasToBlob(
@@ -37,7 +40,7 @@ export async function blobToCanvas(
 
   bundle.canvas.width = image.width;
   bundle.canvas.height = image.height;
-  bundle.ctx.drawImage(image, 0, 0);
+  bundle.canvasCtx.drawImage(image, 0, 0);
   image.close();
 }
 
@@ -57,12 +60,12 @@ export function resizeCanvas(
   { width, height }: { width: number; height: number },
   smooth = true,
 ) {
-  const { canvas, ctx } = bundle;
+  const { canvas, canvasCtx } = bundle;
   if (width === canvas.width && height === canvas.height) return;
   const copy = new OffscreenCanvas(canvas.width, canvas.height);
   copy.getContext("2d")!.drawImage(canvas, 0, 0);
   canvas.width = width;
   canvas.height = height;
-  ctx.imageSmoothingEnabled = smooth;
-  ctx.drawImage(copy, 0, 0, width, height);
+  canvasCtx.imageSmoothingEnabled = smooth;
+  canvasCtx.drawImage(copy, 0, 0, width, height);
 }

@@ -804,7 +804,7 @@ class vtfHandler implements FormatHandler {
     outputFormat: FileFormat,
   ): Promise<FileData[]> {
     if (!this.#bundle) throw new InitializationError("Handler not initialized.");
-    const { canvas, ctx } = this.#bundle;
+    const { canvas, canvasCtx } = this.#bundle;
 
     const outputFiles: FileData[] = [];
     for (const inputFile of inputFiles) {
@@ -816,7 +816,7 @@ class vtfHandler implements FormatHandler {
         decoded.width,
         decoded.height,
       );
-      ctx.putImageData(imageData, 0, 0);
+      canvasCtx.putImageData(imageData, 0, 0);
 
       const bytes = await canvasToBlob(this.#bundle, outputFormat.mime);
       const name = changeExt(inputFile.name, outputFormat.extension);

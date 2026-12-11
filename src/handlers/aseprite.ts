@@ -490,7 +490,7 @@ class asepriteHandler implements FormatHandler {
     outputFormat: FileFormat,
   ): Promise<FileData[]> {
     if (!this.#bundle) throw new InitializationError("Handler not initialized.");
-    const { canvas, ctx } = this.#bundle;
+    const { canvas, canvasCtx } = this.#bundle;
 
     const outputs: FileData[] = [];
     for (const inputFile of inputFiles) {
@@ -501,7 +501,7 @@ class asepriteHandler implements FormatHandler {
       const imagePixels = new Uint8ClampedArray(decoded.pixels.length);
       imagePixels.set(decoded.pixels);
       const imageData = new ImageData(imagePixels, decoded.width, decoded.height);
-      ctx.putImageData(imageData, 0, 0);
+      canvasCtx.putImageData(imageData, 0, 0);
 
       const bytes = await canvasToBlob(this.#bundle, outputFormat.mime);
 

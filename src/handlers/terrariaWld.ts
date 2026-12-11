@@ -925,8 +925,8 @@ class terrariaWldHandler implements FormatHandler {
 
       // CODE BELOW IS WRITTEN BY PIXELKAT5 IN PR #244
       const bundle = createCanvas(width, height);
-      const { ctx } = bundle;
-      const img = ctx.createImageData(width, height);
+      const { canvasCtx } = bundle;
+      const img = canvasCtx.createImageData(width, height);
 
       for (let x = 0; x < width; x++) {
         for (let y = 0; y < height; y++) {
@@ -958,7 +958,7 @@ class terrariaWldHandler implements FormatHandler {
         }
       }
 
-      ctx.putImageData(img, 0, 0);
+      canvasCtx.putImageData(img, 0, 0);
 
       const bytes = await canvasToBlob(bundle, "image/png");
       // CODE ABOVE IS WRITTEN BY PIXELKAT5 IN PR #244

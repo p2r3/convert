@@ -106,7 +106,7 @@ class mcMapHandler implements FormatHandler {
     if (!this.#bundle) {
       throw new InitializationError("Handler not initialized.");
     }
-    const { canvas, ctx } = this.#bundle;
+    const { canvas, canvasCtx } = this.#bundle;
 
     if (inputFormat.mime === Formats.PNG.mime) {
       for (const file of inputFiles) {
@@ -133,9 +133,9 @@ class mcMapHandler implements FormatHandler {
 
           canvas.width = Math.ceil(image.width / 128) * 128;
           canvas.height = Math.ceil(image.height / 128) * 128;
-          ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+          canvasCtx.drawImage(image, 0, 0, canvas.width, canvas.height);
 
-          const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const pixels = canvasCtx.getImageData(0, 0, canvas.width, canvas.height);
 
           const columns = Math.ceil(image.width / 128);
           const rows = Math.ceil(image.height / 128);
@@ -168,9 +168,9 @@ class mcMapHandler implements FormatHandler {
         } else if (outputFormat.internal === "mcmap") {
           canvas.width = 128;
           canvas.height = 128;
-          ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+          canvasCtx.drawImage(image, 0, 0, canvas.width, canvas.height);
 
-          const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const pixels = canvasCtx.getImageData(0, 0, canvas.width, canvas.height);
 
           let colours = mapRGBA2ColourIDs(pixels.data);
 
@@ -206,7 +206,7 @@ class mcMapHandler implements FormatHandler {
 
             const image_data = new ImageData(new Uint8ClampedArray(rgba), 128, 128);
 
-            ctx.putImageData(image_data, 0, 0);
+            canvasCtx.putImageData(image_data, 0, 0);
 
             const bytes = await canvasToBlob(this.#bundle, outputFormat.mime);
 

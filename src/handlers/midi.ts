@@ -117,8 +117,8 @@ export class midiCodecHandler implements FormatHandler {
         // PNG spectrogram: decode pixels then extract notes
         const bundle = createCanvas();
         await blobToCanvas(bundle, inputFile.bytes, inputFormat.mime);
-        const { canvas, ctx } = bundle;
-        const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const { canvas, canvasCtx } = bundle;
+        const { data, width, height } = canvasCtx.getImageData(0, 0, canvas.width, canvas.height);
         table = pngToMidi(data, width, height);
       } else if (inputFormat.internal === "mid") {
         table = extractEvents(inputFile.bytes);
@@ -154,7 +154,7 @@ export class midiCodecHandler implements FormatHandler {
         // Render piano roll onto a PNG using the same frequency->row mapping as pngToMidi
         const { pixels, width, height } = midiToPng(table);
         const bundle = createCanvas(width, height);
-        bundle.ctx.putImageData(new ImageData(pixels, width, height), 0, 0);
+        bundle.canvasCtx.putImageData(new ImageData(pixels, width, height), 0, 0);
         const bytes = await canvasToBlob(bundle, outputFormat.mime);
         outputFiles.push({ bytes, name: changeExt(inputFile.name, outputFormat.extension) });
       } else {

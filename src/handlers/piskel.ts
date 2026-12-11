@@ -27,12 +27,12 @@ class piskelHandler implements FormatHandler {
     inputFiles: FileData[],
     inputFormat: FileFormat,
     outputFormat: FileFormat,
-    convertCtx?: ConvertContext,
+    ctx?: ConvertContext,
   ): Promise<FileData[]> {
     if (!this.ready || !this.#bundle) {
       throw new InitializationError("Handler not initialized.");
     }
-    const { canvas, ctx } = this.#bundle;
+    const { canvas, canvasCtx } = this.#bundle;
 
     if (!(inputFormat.internal === "piskel" && ["png", "zip"].includes(outputFormat.internal))) {
       throw new TypeError(
@@ -71,7 +71,7 @@ class piskelHandler implements FormatHandler {
 
       // We're clearing here because each layer needs to
       // superimpose itself onto the previous.
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      canvasCtx.clearRect(0, 0, canvas.width, canvas.height);
 
       for (const layerRaw of layers) {
         const layer = JSON.parse(layerRaw);
@@ -84,8 +84,8 @@ class piskelHandler implements FormatHandler {
         const blob = await (await fetch(layerB64)).blob(); // funny decoding
         const image = await createImageBitmap(blob);
 
-        ctx.globalAlpha = opacity;
-        ctx.drawImage(image, 0, 0);
+        canvasCtx.globalAlpha = opacity;
+        canvasCtx.drawImage(image, 0, 0);
       }
 
       if (outputFormat.internal === "png") {
@@ -99,15 +99,15 @@ class piskelHandler implements FormatHandler {
         // Slice the sprite sheet into frames directly from the main canvas
         const frame = createCanvas(spriteWidth, spriteHeight);
         for (let i = 0; i < frameCount; i++) {
-          frame.ctx.clearRect(0, 0, spriteWidth, spriteHeight);
-          frame.ctx.drawImage(canvas, -i * spriteWidth, 0);
+          frame.canvasCtx.clearRect(0, 0, spriteWidth, spriteHeight);
+          frame.canvasCtx.drawImage(canvas, -i * spriteWidth, 0);
 
           const bytes = await canvasToBlob(frame, "image/png");
           const name = changeExt(inputFile.name, "png", `_Frame${i}`);
           zip.file(name, bytes);
         }
 
-        const level = convertCtx?.options.compression;
+        const level = ctx?.options.compression;
         const bytes = ownedBytes(
           await zip.generateAsync({
             type: "uint8array",

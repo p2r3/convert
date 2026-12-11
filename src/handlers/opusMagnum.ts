@@ -912,7 +912,7 @@ export class opusMagnumITMHandler implements FormatHandler {
     if (!this.#bundle) {
       throw "Handler not initialized.";
     }
-    const { canvas, ctx } = this.#bundle;
+    const { canvas, canvasCtx } = this.#bundle;
 
     if (inputFormat.internal === "png" && outputFormat.internal === "molecule") {
       console.log("Beginning image to molecule conversion file iteration...");
@@ -953,10 +953,10 @@ export class opusMagnumITMHandler implements FormatHandler {
           canvas.height = image.height;
         }
         console.log("Drawing image for " + file.name + "...");
-        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        canvasCtx.drawImage(image, 0, 0, canvas.width, canvas.height);
         console.log("Image drawn for " + file.name);
 
-        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const pixels = canvasCtx.getImageData(0, 0, canvas.width, canvas.height);
         console.log("Pixels data:");
         console.log(pixels.data);
         console.log("Pixels length: " + pixels.data.length);

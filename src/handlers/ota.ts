@@ -31,7 +31,7 @@ class otaHandler implements FormatHandler {
     if (!this.#bundle) {
       throw new InitializationError("Handler not initialized.");
     }
-    const { canvas, ctx } = this.#bundle;
+    const { canvas, canvasCtx } = this.#bundle;
 
     if (inputFormat.internal === "ota" && outputFormat.mime === Formats.PNG.mime) {
       for (const file of inputFiles) {
@@ -65,7 +65,7 @@ class otaHandler implements FormatHandler {
         // Writes our results to the canvas
         const image_data = new ImageData(new Uint8ClampedArray(rgba), canvas.width, canvas.height);
 
-        ctx.putImageData(image_data, 0, 0);
+        canvasCtx.putImageData(image_data, 0, 0);
 
         new_file_bytes = await canvasToBlob(this.#bundle, outputFormat.mime);
 
@@ -93,11 +93,11 @@ class otaHandler implements FormatHandler {
         } else {
           canvas.height = image.height;
         }
-        ctx.fillStyle = "white";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        canvasCtx.fillStyle = "white";
+        canvasCtx.fillRect(0, 0, canvas.width, canvas.height);
+        canvasCtx.drawImage(image, 0, 0, canvas.width, canvas.height);
 
-        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const pixels = canvasCtx.getImageData(0, 0, canvas.width, canvas.height);
         console.log(pixels.data);
 
         // Start writing our .otb file, first with the header
