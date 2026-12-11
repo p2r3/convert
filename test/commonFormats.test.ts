@@ -7,6 +7,7 @@ import type { HandlerName } from "../src/handlers/index.js";
 
 declare global {
   interface Window {
+    formatsReady: Promise<void>;
     queryFormatNode: (
       testFunction: (value: ConvertPathNode) => boolean,
     ) => ConvertPathNode | undefined;
@@ -50,15 +51,9 @@ const browser = await puppeteer.launch({
 });
 const page = await browser.newPage();
 
-await Promise.all([
-  new Promise((resolve) => {
-    page.on("console", (msg) => {
-      const text = msg.text();
-      if (text === "Built initial format list.") resolve(null);
-    });
-  }),
-  page.goto(server.resolvedUrls!.local[0]),
-]);
+await page.goto(server.resolvedUrls!.local[0]);
+await page.waitForFunction(() => "formatsReady" in window);
+await page.evaluate(() => window.formatsReady);
 
 console.log("Setup finished.");
 

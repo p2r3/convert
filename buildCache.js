@@ -12,33 +12,25 @@ if (await outputFile.exists()) {
 
 const server = await preview({ logLevel: "silent", preview: { port: 0 } });
 
+const TIMEOUT_MS = 10 * 60 * 1000;
+
 const browser = await puppeteer.launch({
   headless: "new",
+  protocolTimeout: TIMEOUT_MS,
   args: ["--no-sandbox", "--disable-setuid-sandbox"],
 });
 
 const page = await browser.newPage();
 
-const TIMEOUT_MS = 10 * 60 * 1000;
-let timeout;
+page.on("pageerror", (error) => console.error(error));
+page.on("console", (msg) => {
+  if (msg.type() === "error") console.error(msg.text());
+});
 
 try {
-  await Promise.all([
-    new Promise((resolve, reject) => {
-      timeout = setTimeout(
-        () => reject(new Error("Timed out waiting for the format list.")),
-        TIMEOUT_MS,
-      );
-      page.on("pageerror", (error) => console.error(error));
-      page.on("console", (msg) => {
-        const text = msg.text();
-        if (msg.type() === "error") console.error(text);
-        if (text === "Built initial format list.") resolve();
-        if (text.startsWith("Failed to build initial format list.")) reject(new Error(text));
-      });
-    }),
-    page.goto(server.resolvedUrls.local[0]),
-  ]);
+  await page.goto(server.resolvedUrls.local[0]);
+  await page.waitForFunction(() => "formatsReady" in window);
+  await page.evaluate(() => window.formatsReady);
 
   const cacheJSON = await page.evaluate((minify) => {
     if (minify) {
@@ -49,7 +41,6 @@ try {
 
   await Bun.write(outputPath, cacheJSON);
 } finally {
-  clearTimeout(timeout);
   await browser.close();
   await server.close();
 }

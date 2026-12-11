@@ -8,6 +8,8 @@ declare global {
   interface Window {
     handlerDefs: HandlerDefinition[];
     traversionGraph: Remote<TraversionGraph> | TraversionGraph;
+    /** Resolves once the format list is built, rejects if that failed. */
+    formatsReady: Promise<void>;
     printSupportedFormatCache: () => string;
     showPopup: (html: string) => void;
     hidePopup: () => void;

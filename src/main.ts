@@ -523,9 +523,11 @@ async function initSupportedFormats() {
   } catch (e) {
     console.error("Failed to build initial format list.", e);
     LoadingToolsText.value = "Could not load formats.";
+    throw e;
   }
 }
 
-void initSupportedFormats();
+window.formatsReady = initSupportedFormats();
+window.formatsReady.catch(() => {}); // already reported
 
 console.debug(ConversionOptions);
