@@ -1,6 +1,6 @@
 import type { FileData, FileFormat, FormatHandler } from "../FormatHandler.ts";
 import Formats from "src/Formats.ts";
-import decode, { init } from "@discourse/jxr/decode.js";
+import jxrDec, { type JXRModule } from "@discourse/jxr/codec/dec/jxr_dec.js";
 import wasmUrl from "@discourse/jxr/codec/dec/jxr_dec.wasm?url";
 import { changeExt } from "src/common/index.ts";
 import { canvasToBlob, createCanvas, type CanvasBundle } from "src/common/canvas.ts";
@@ -15,10 +15,11 @@ class jxrHandler implements FormatHandler {
   ];
   public ready = false;
 
+  #module?: JXRModule;
   #bundle?: CanvasBundle;
 
   async init() {
-    await init({ locateFile: () => wasmUrl });
+    this.#module = await jxrDec({ noInitialRun: true, locateFile: () => wasmUrl });
     this.#bundle = createCanvas();
     this.ready = true;
   }
@@ -28,12 +29,13 @@ class jxrHandler implements FormatHandler {
     _inputFormat: FileFormat,
     outputFormat: FileFormat,
   ): Promise<FileData[]> {
-    if (!this.#bundle) throw new InitializationError("Handler not initialized.");
+    if (!this.#module || !this.#bundle) throw new InitializationError("Handler not initialized.");
     const { canvas, canvasCtx } = this.#bundle;
 
     const outputFiles: FileData[] = [];
     for (const inputFile of inputFiles) {
-      const image = await decode(inputFile.bytes.slice().buffer);
+      const image = this.#module.decode(inputFile.bytes);
+      if (!image) throw new Error(`Failed to decode JXR image "${inputFile.name}".`);
       // the decoder can't read planar alpha and leaves it all 0, which would erase the image
       const { data } = image;
       let i = 3;
