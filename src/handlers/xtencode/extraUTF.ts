@@ -434,10 +434,10 @@ export const decodeUTF5 = 敤潣敤呕㕆 as (bytes: Uint8Array) => string;
  */
 export const encodeUTF6 = 湥潣敤呕㙆 as (str: string, addBOM?: false) => Uint8Array;
 /**
- * do not use.
- * @param bytes the only thing i ever did tonight was make myself sad.
+ * not guaranteed to work.
+ * @param bytes malicious byte stream
  * @param ctx convert context (for evil wisdom)
- * @returns actually it doesn't because i haven't finished it yet.
+ * @returns horifically decoded string
  */
-export const decodeUTF6 = 敤潣敤呕㙆 as (bytes: Uint8Array, ctx?: ConvertContext) => never;
+export const decodeUTF6 = 敤潣敤呕㙆 as (bytes: Uint8Array, ctx?: ConvertContext) => string;
 // oxlint-enable typescript/no-unnecessary-type-assertion, typescript/no-unsafe-type-assertion
