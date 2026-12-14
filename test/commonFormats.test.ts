@@ -231,38 +231,6 @@ test(
   { timeout: 60000 },
 );
 
-test(
-  "png → bruh → png",
-  async () => {
-    const conversion = await attemptConversion(["colors_50x50.png"], Formats.PNG, Formats.BRUH);
-
-    expect(conversion).toBeTruthy();
-    expect(conversion!.path.map((c) => c.format.mime)).toEqual(["image/png", "image/x-bruh"]);
-    expect(conversion!.files.length).toBe(1);
-
-    const roundTrip = await page.evaluate(
-      async (bruhFile, from, to) => {
-        return await window.tryConvertByTraversing(
-          [{ bytes: new Uint8Array(bruhFile.bytes), name: bruhFile.name }],
-          from,
-          to,
-        );
-      },
-      {
-        bytes: Array.from(Object.values(conversion!.files[0].bytes)),
-        name: conversion!.files[0].name,
-      },
-      { format: Formats.BRUH, handler: dummyHandler },
-      { format: Formats.PNG, handler: dummyHandler },
-    );
-
-    expect(roundTrip).toBeTruthy();
-    expect(roundTrip!.path.map((c) => c.format.mime)).toEqual(["image/x-bruh", "image/png"]);
-    expect(Object.values(roundTrip!.files[0].bytes).length).toBeGreaterThan(100);
-  },
-  { timeout: 60000 },
-);
-
 // ==================================================================
 //                          END OF TESTS
 // ==================================================================

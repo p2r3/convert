@@ -1,5 +1,15 @@
 import { expect, test } from "bun:test";
-import { decodeBruh, encodeBruh } from "../../src/common/bruh.ts";
+import Formats from "../../src/Formats.ts";
+import bruhHandler, { decodeBruh, encodeBruh } from "../../src/handlers/bruh.ts";
+
+test("bruhHandler metadata and initialization guard", async () => {
+  const handler = new bruhHandler();
+  expect(handler.name).toBe("bruh");
+  expect(handler.supportedFormats.map((f) => f.internal)).toEqual(["png", "bruh"]);
+  await expect(
+    handler.doConvert([], Formats.PNG.builder("png").from(), Formats.BRUH.builder("bruh").to()),
+  ).rejects.toThrow("Handler not initialized.");
+});
 
 test("encodeBruh and decodeBruh round-trip pixels with little-endian header and newline rows", () => {
   // 2x2 RGBA image: red, green / blue, white

@@ -12,7 +12,6 @@ import {
 } from "src/common/canvas.ts";
 import type { FormatOptions } from "src/Settings.ts";
 import { changeExt, decode, encode } from "src/common/index.ts";
-import { decodeBruh, encodeBruh } from "src/common/bruh.ts";
 import type { ConvertContext } from "src/ui/ProgressStore.ts";
 import { numberOption } from "src/Settings.ts";
 
@@ -46,7 +45,6 @@ class canvasToBlobHandler implements FormatHandler {
     Formats.AVIF.builder("avif").from(),
     Formats.ICO.builder("ico").from(),
     Formats.BMP.builder("bmp").from(),
-    Formats.BRUH.builder("bruh").lossless().options(IMAGE_OPTIONS).fromTo(),
     Formats.TEXT.builder("text").fromTo(),
   ];
   public ready = false;
@@ -104,21 +102,12 @@ class canvasToBlobHandler implements FormatHandler {
           canvasCtx.fillText(line, 0, fontSize * (i + 1));
           canvasCtx.strokeText(line, 0, fontSize * (i + 1));
         }
-      } else if (inputFormat.mime === Formats.BRUH.mime) {
-        const { width, height, rgba } = decodeBruh(inputFile.bytes);
-        canvas.width = width;
-        canvas.height = height;
-        canvasCtx.putImageData(new ImageData(rgba, width, height), 0, 0);
       } else {
         await blobToCanvas(this.#bundle, inputFile.bytes, inputFormat.mime);
       }
 
       let bytes: Uint8Array<ArrayBuffer>;
-      if (outputFormat.mime === Formats.BRUH.mime) {
-        resizeCanvas(this.#bundle, resolveSize(canvas.width, canvas.height, options));
-        const pixels = canvasCtx.getImageData(0, 0, canvas.width, canvas.height);
-        bytes = encodeBruh(pixels.data, pixels.width, pixels.height);
-      } else if (outputFormat.mime === "text/plain") {
+      if (outputFormat.mime === "text/plain") {
         const pixels = canvasCtx.getImageData(0, 0, canvas.width, canvas.height);
         bytes = encode(
           imageToText({
