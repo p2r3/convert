@@ -43,6 +43,7 @@ const Formats = {
   OTA: new FormatDefinition("Over The Air bitmap", "ota", "otb", "image/x-ota", Category.IMAGE),
   RGB: new FormatDefinition("Raw red, green, and blue samples", "rgb", "rgb", "image/x-rgb", Category.IMAGE),
   RGBA: new FormatDefinition("Raw red, green, blue, and alpha samples", "rgba", "rgba", "image/x-rgba", Category.IMAGE),
+  BRUH: new FormatDefinition("BRUH Image", "bruh", "bruh", "image/x-bruh", Category.IMAGE),
   CGBI_PNG: new FormatDefinition("iPhone optimized CgBI PNG", "cgbi-png", "png", "image/png", Category.IMAGE),
   PNM: new FormatDefinition("Portable anymap", "pnm", "pnm", "image/x-portable-pixmap", Category.IMAGE),
   PGM: new FormatDefinition("Portable graymap format (gray scale)", "pgm", "pgm", "image/x-portable-greymap", Category.IMAGE),
