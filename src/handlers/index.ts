@@ -30,6 +30,7 @@ const HANDLERS = {
   cbrRename: { import: "cbrRenameHandler", from: "./comics.ts" },
   cb7Rename: { import: "cb7RenameHandler", from: "./comics.ts" },
   FFmpeg: {},
+  chapterSplit: {},
   envelope: {},
   qoiFu: {},
   sppd: {},
