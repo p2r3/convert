@@ -8,6 +8,7 @@
         "@aiden0z/pptx-renderer": "^1.4.0",
         "@bjorn3/browser_wasi_shim": "^0.4.2",
         "@bokuweb/zstd-wasm": "^0.0.27",
+        "@discourse/jxr": "^1.0.0",
         "@flo-audio/reflo": "^0.1.2",
         "@fontsource-variable/inter": "^5.3.0",
         "@imagemagick/magick-wasm": "^0.0.45",
@@ -149,6 +150,8 @@
     "@bokuweb/zstd-wasm": ["@bokuweb/zstd-wasm@0.0.27", "", {}, "sha512-GDm2uOTK3ESjnYmSeLQifJnBsRCWajKLvN32D2ZcQaaCIJI/Hse9s74f7APXjHit95S10UImsRGkTsbwHmrtmg=="],
 
     "@dimforge/rapier3d-compat": ["@dimforge/rapier3d-compat@0.12.0", "", {}, "sha512-uekIGetywIgopfD97oDL5PfeezkFpNhwlzlaEYNOA0N6ghdsOvh/HYjSMek5Q2O1PYvRSDFcqFVJl4r4ZBwOow=="],
+
+    "@discourse/jxr": ["@discourse/jxr@1.0.0", "", {}, "sha512-P9v9yahqhm1CS5t7XU+r5aEnafQGpBb39n75pzB2kXaGrKEZ2r3RM9oKiIAWasoq5IJ76TJrEJAeUoGjx6nEQQ=="],
 
     "@electron-internal/extract-zip": ["@electron-internal/extract-zip@1.0.8", "", {}, "sha512-8iajeLFbzNwM0m3AsQZSZgYREWglAImyGvvFSWU34FgMW8sHlzdwj9QKvv9dgN7jMP591EFUF/sLOC3Jl9YIjQ=="],
 

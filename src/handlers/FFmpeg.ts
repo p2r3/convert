@@ -453,6 +453,8 @@ class FFmpegHandler implements FormatHandler {
       command.push("-vf", "scale=352:288,setsar=1", "-target", "pal-vcd", "-pix_fmt", "rgb24");
     } else if (outputFormat.internal === "asf") {
       command.push("-b:v", "15M", "-b:a", "192k");
+    } else if (outputFormat.internal === "webp") {
+      command.push("-loop", "0");
     }
     if (filters.length && !command.includes("-vf")) command.push(...vf());
     if (options.fps) command.push("-r", String(options.fps));

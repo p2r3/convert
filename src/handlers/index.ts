@@ -105,6 +105,8 @@ const HANDLERS = {
   gopherJs: {},
   zstd: {},
   svgz: {},
+  jxr: {},
+  bruh: {},
 } as const;
 
 // handlers can only be named things listed above

@@ -23,7 +23,6 @@ class mupdfHandler implements FormatHandler {
     Formats.CBZ.builder("cbz").fromTo(),
     Formats.CBT.builder("cbt").from(),
     // most images should go through imagemagick but it doesnt have some
-    Formats.JXR.builder("jxr").from(),
     Formats.JBIG2.builder("jbig2").from(),
     Formats.PNG.builder("png").options(SIZE).to(),
     Formats.JPEG.builder("jpeg").options(SIZE).to(),
