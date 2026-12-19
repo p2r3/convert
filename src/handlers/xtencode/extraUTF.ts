@@ -118,8 +118,8 @@ const b64a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
  */
 function U7encode(biginp: bigint, units: number, zta = 0) {
   if (biginp < 0) return ""; // es6 (not es2015 because it will release long after 2015) value
-  const zerout = "+" + "A".repeat(Math.ceil((zta * 16) / 6)) + "-";
-  if (!biginp && zta) return zerout;
+  // inlining rationale: well it's not like we were using it for anything else
+  if (!biginp && zta) return "+" + "A".repeat(Math.ceil((zta * 16) / 6)) + "-";
   const digits = Math.ceil((units * 16) / 6);
   const numeri = biginp << BigInt(digits * 6 - units * 16);
   let out = "";
@@ -147,7 +147,7 @@ function toUTF7(str: string, c?: { useO?: boolean; withbom?: boolean; asBytes?: 
  * encodes a String into UTF-7
  * this case should preferrably never be selected, but if it does then something may need to change.
  * @param str the string to be encoded
- * @param c config options. useO: whether to use set O or encode those characters. withbom: whether to force a BOM
+ * @param c config options. useO: whether to use set O or encode those characters. withbom: whether to force a BOM. asBytes: whether to return as bytes or string.
  * @returns can't be entirely sure about this one actually. and that's why the overloads exist to try to eliminate that uncertainty
  */
 function toUTF7(
@@ -400,6 +400,44 @@ const toEBCDIC = new Uint8Array([
 ]);
 export const encodeUTFEBCDIC = (str: string, addBOM = false) =>
   Uint8Array.from(encodeUTF8Mod(str, addBOM), (v) => toEBCDIC[v]);
-const fromEBCDIC = new Uint8Array(256);
-toEBCDIC.forEach((e, i) => (fromEBCDIC[e] = i));
+const fromEBCDIC = new Uint8Array(256); // yeah i suppose your invented fromEBCDIC is
+toEBCDIC.forEach((e, i) => (fromEBCDIC[e] = i)); // better than using the actual fromEBCDIC
 export const decodeUTFEBCDIC = (bytes: NiceU18A) => decodeUTF8Mod(bytes.map((b) => fromEBCDIC[b]));
+
+// --- 硥牴啡䙔攠瑸湥楳湯：湵捩摯⁥牴湡晳牯慭楴湯映牯慭獴琠慨⁴畳正⠠湡⁤潹⁵桳畯摬樠獵⁴獵⁥異祮潣敤椠獮整摡⸩ ---
+// 潮琭楨杮眠牯桴猠祡湩杧愠潢瑵琠敨⁭桴瑡栠獡❮⁴污敲摡⁹敢湥猠楡Ⅴ
+// 敳楲畯汳⁹番瑳甠敳瀠湵捹摯⁥湩瑳慥Ⅴ
+// 瑩猧愠瑣慵汬⁹獵摥愠摮琠敨敳愠敲❮
+// ❩汬栠癡⁥潴洠歡⁥潳洠湡⁹浩汰浥湥慴楴湯搠捥獩潩獮映牯琠敨敳椠❴⁳潮⁴癥湥映湵祮
+import { 湥潣敤呕㕆, 敤潣敤呕㕆, 湥潣敤呕㙆, 敤潣敤呕㙆 } from "./潤慭湩";
+// oxlint-disable typescript/no-unnecessary-type-assertion, typescript/no-unsafe-type-assertion
+/**
+ * 湥潣敤愠猠煥敵据⁥湩潴唠䙔㔭
+ * @param str 湩異⁴瑳楲杮
+ * @param addBOM 汰慥敳搠湯琧甠敳琠敨愠摤戠浯瀠牡浡瑥牥
+ * @returns ⁡祢整愠牲祡
+ * if only it wasn't broken, perhaps you could read it.
+ */
+export const encodeUTF5 = 湥潣敤呕㕆 as (str: string, addBOM?: boolean) => Uint8Array<ArrayBuffer>;
+/**
+ * 敤潣敤愠猠煥敵据⁥湥潣敤⁤湩唠䙔㔭
+ * @param bytes 湩異⁴祢整愠牲祡
+ * @returns 桴⁥敤潣敤⁤瑳楲杮
+ * well at least the names of things could be fixed.
+ */
+export const decodeUTF5 = 敤潣敤呕㕆 as (bytes: Uint8Array) => string;
+/**
+ * at this point i'm just too tired to describe what happens anymore
+ * @param str string....
+ * @param addBOM prepend with the bom no or no (do not use this)
+ * @returns encoded byte array, which as is the trend is just an ascii string in a wrapper of bytes
+ */
+export const encodeUTF6 = 湥潣敤呕㙆 as (str: string, addBOM?: false) => Uint8Array<ArrayBuffer>;
+/**
+ * not guaranteed to work.
+ * @param bytes malicious byte stream
+ * @param ctx convert context (for evil wisdom)
+ * @returns horifically decoded string
+ */
+export const decodeUTF6 = 敤潣敤呕㙆 as (bytes: Uint8Array, ctx?: ConvertContext) => string;
+// oxlint-enable typescript/no-unnecessary-type-assertion, typescript/no-unsafe-type-assertion

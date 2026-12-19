@@ -3,6 +3,7 @@ import type { FormatHandler, FileData, FileFormat } from "../FormatHandler.ts";
 import { decode, encode } from "src/common/index.ts";
 import { toUTF1, fromUTF1, toUTF7, fromUTF7 } from "./xtencode/extraUTF.ts";
 /* oxfmt-ignore */ import { encodeUTF8Mod, decodeUTF8Mod, encodeUTFEBCDIC, decodeUTFEBCDIC } from "./xtencode/extraUTF.ts";
+import { encodeUTF5, decodeUTF5, encodeUTF6, decodeUTF6 } from "./xtencode/extraUTF.ts";
 
 function hasPrefix(bytes: Uint8Array, prefix: number[]) {
   if (bytes.length < prefix.length) return false;
@@ -107,6 +108,8 @@ export default class textEncodingHandler implements FormatHandler {
     Formats.TEXT_UTF7.builder("utf7").lossless().fromTo(),
     Formats.TEXT_UTF8_MOD.builder("utf8Mod").lossless().fromTo(),
     Formats.TEXT_UTF_EBCDIC.builder("utfebcdic").lossless().fromTo(),
+    Formats.TEXT_UTF5.builder("utf5").lossless().fromTo(),
+    Formats.TEXT_UTF6.builder("utf6").lossless().fromTo(),
   ];
   public ready = false;
 
@@ -142,6 +145,10 @@ export default class textEncodingHandler implements FormatHandler {
         text = decodeUTF8Mod(inBytes);
       } else if (inf == "utfebcdic") {
         text = decodeUTFEBCDIC(inBytes);
+      } else if (inf == "utf5") {
+        text = decodeUTF5(inBytes);
+      } else if (inf == "utf6") {
+        text = decodeUTF6(inBytes);
       } else {
         // Try BOM detection
         if (hasPrefix(inBytes, [0xef, 0xbb, 0xbf])) {
@@ -165,6 +172,12 @@ export default class textEncodingHandler implements FormatHandler {
           text = decodeUTF8Mod(inBytes.subarray(4));
         } else if (hasPrefix(inBytes, [0xdd, 0x73, 0x66, 0x73])) {
           text = decodeUTFEBCDIC(inBytes.subarray(4));
+        } else if (hasPrefix(inBytes, [0x56, 0x45, 0x46, 0x46])) {
+          text = decodeUTF5(inBytes.subarray(4));
+        } else if (hasPrefix(inBytes, [0x76, 0x55, 0x56, 0x56]) ||
+                  ([0x79,0x7A].includes(inBytes[0]) &&
+                  hasPrefix(inBytes.subarray(1),[0x76, 0x55, 0x56, 0x56]))) {
+          text = decodeUTF6(inBytes) // genuinely best way is just to let the built-in bom handling do its thing
         } else {
           // default to utf-8
           text = decodeUsingTextDecoder(inBytes, "utf-8");
@@ -212,6 +225,10 @@ export default class textEncodingHandler implements FormatHandler {
         outBytes = encodeUTF8Mod(text);
       } else if (outf == "utfebcdic") {
         outBytes = encodeUTFEBCDIC(text);
+      } else if (outf == "utf5") {
+        outBytes = encodeUTF5(text);
+      } else if (outf == "utf6") {
+        outBytes = encodeUTF6(text);
       } else {
         outBytes = encode(text);
       }
