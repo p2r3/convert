@@ -1,27 +1,14 @@
 import type { FileData, FileFormat, FormatHandler } from "../FormatHandler.ts";
-import { FormatDefinition } from "../FormatHandler.ts";
 import type { ConvertContext } from "../ui/ProgressStore.js";
-import { Category } from "src/Formats.ts";
+import Formats from "src/Formats.ts";
 import { ownedBytes } from "src/common/index.ts";
 import { numberOption } from "src/Settings.ts";
 import FFmpegHandler from "./FFmpeg.ts";
+import { getHandler } from "./index.ts";
 
-/** Audible-style audiobook in an MP4 container, usually with chapter markers. */
-const M4B = new FormatDefinition("MPEG-4 Audiobook", "m4b", "m4b", "audio/mp4", Category.AUDIO);
-const M4A = new FormatDefinition("MPEG-4 Audio", "m4a", "m4a", "audio/mp4", Category.AUDIO);
-/** Not a real file format: a set of MP3s, one per chapter. */
-const MP3_CHAPTERS = new FormatDefinition(
-  "MP3, one file per chapter",
-  "mp3-chapters",
-  "mp3",
-  "audio/mpeg",
-  Category.AUDIO,
-);
-
+// audiobooks are speech, so this is plenty and keeps the files small
 const DEFAULT_BITRATE = 64;
 const DEFAULT_CHANNELS = 1;
-/** Length of each part when a file has no chapter markers. */
-const FALLBACK_PART_SECONDS = 15 * 60;
 
 interface Chapter {
   start: number;
@@ -32,7 +19,6 @@ interface Chapter {
 interface MediaInfo {
   title?: string;
   artist?: string;
-  duration?: number;
   chapters: Chapter[];
 }
 
@@ -50,7 +36,7 @@ const safeName = (s: string) =>
 const timeToSeconds = (t: string) =>
   t.split(":").reduce((total, part) => total * 60 + Number(part), 0);
 
-/** Parses `ffmpeg -i` output: title/artist, duration and chapter list. */
+/** Parses `ffmpeg -i` output: title/artist and chapter list. */
 export function parseMediaInfo(lines: string[]): MediaInfo {
   const info: MediaInfo = { chapters: [] };
   let section: "none" | "format" | "chapter" | "stream" = "none";
@@ -63,8 +49,6 @@ export function parseMediaInfo(lines: string[]): MediaInfo {
     }
     if (/^\s+Stream #/.test(line)) section = "stream";
     else if (line.startsWith("Input #0")) section = "format";
-    const duration = line.match(/^\s+Duration: ([\d:.]+)/);
-    if (duration) info.duration = timeToSeconds(duration[1]);
     const tag = line.match(/^\s+(\w+)\s*: (.*)$/);
     if (!tag) continue;
     const [, key, value] = tag;
@@ -76,45 +60,46 @@ export function parseMediaInfo(lines: string[]): MediaInfo {
   return info;
 }
 
-/** Turns chapter markers (or fixed-length parts, if there are none) into the files to make. */
-export function planParts(info: MediaInfo): { parts: Chapter[]; fromChapters: boolean } {
-  const parts = info.chapters
+/** Drops empty chapters and names untitled ones. */
+export function planChapters(info: MediaInfo): Chapter[] {
+  const chapters = info.chapters
     .filter((c) => c.end - c.start >= 0.5)
     .map((c, i) => ({ ...c, title: c.title || `Chapter ${i + 1}` }));
-  if (parts.length) return { parts, fromChapters: true };
-  if (!info.duration) throw new Error("Couldn't read the length of this file.");
-  for (let start = 0, n = 1; start < info.duration; start += FALLBACK_PART_SECONDS, n++) {
-    parts.push({
-      start,
-      end: Math.min(start + FALLBACK_PART_SECONDS, info.duration),
-      title: `Part ${n}`,
-    });
-  }
-  return { parts, fromChapters: false };
+  if (!chapters.length) throw new Error("This file has no chapter markers to split by.");
+  return chapters;
 }
 
 class chapterSplitHandler implements FormatHandler {
   public readonly name = "chapterSplit";
   public supportedFormats: FileFormat[] = [
-    M4B.builder("m4b").from(),
-    M4A.builder("m4a").from(),
-    MP3_CHAPTERS.builder("mp3-chapters")
+    Formats.M4B.builder("m4b").from(),
+    Formats.M4A.builder("m4a").from(),
+    Formats.MP3_CHAPTERS.builder("mp3-chapters")
       .options({ audioBitrate: true, channels: true, sampleRate: true })
       .to(),
   ];
   public ready = false;
   public abortable = true;
 
-  /** Reuses the FFmpeg handler's wasm loader; only its execFFmpeg is used. */
-  #ffmpeg = new FFmpegHandler();
+  #ffmpeg?: FFmpegHandler;
 
+  /** Uses the shared FFmpeg handler, so its wasm module is only compiled once. */
   async init() {
+    const ffmpeg = await getHandler("FFmpeg");
+    if (!(ffmpeg instanceof FFmpegHandler)) throw new Error("FFmpeg handler is unavailable.");
+    if (!ffmpeg.ready) await ffmpeg.init();
+    this.#ffmpeg = ffmpeg;
     this.ready = true;
   }
 
-  async #probe(file: FileData, inputName: string, ctx?: ConvertContext): Promise<MediaInfo> {
+  async #probe(
+    ffmpeg: FFmpegHandler,
+    file: FileData,
+    inputName: string,
+    ctx?: ConvertContext,
+  ): Promise<MediaInfo> {
     const lines: string[] = [];
-    await this.#ffmpeg.execFFmpeg(["-hide_banner", "-nostdin", "-i", inputName], {
+    await ffmpeg.execFFmpeg(["-hide_banner", "-nostdin", "-i", inputName], {
       preRun: (ff) => ff.FS.writeFile(inputName, file.bytes),
       log: (str, type) => type === "stderr" && lines.push(str),
       abort: ctx?.signal,
@@ -128,10 +113,11 @@ class chapterSplitHandler implements FormatHandler {
     _outputFormat: FileFormat,
     ctx?: ConvertContext,
   ): Promise<FileData[]> {
+    const ffmpeg = this.#ffmpeg;
+    if (!ffmpeg) throw new Error("Handler not initialized.");
     const bitrate = numberOption(ctx?.options, "audioBitrate") ?? DEFAULT_BITRATE;
     const channels = numberOption(ctx?.options, "channels") ?? DEFAULT_CHANNELS;
     const sampleRate = numberOption(ctx?.options, "sampleRate");
-    const threads = String(Math.min(8, navigator.hardwareConcurrency || 4));
     const outputs: FileData[] = [];
 
     for (const [fileIndex, file] of inputFiles.entries()) {
@@ -141,28 +127,23 @@ class chapterSplitHandler implements FormatHandler {
       ctx?.progress(`Reading chapters${fileLabel}...`, 0);
       await ctx?.checkpoint();
 
-      const info = await this.#probe(file, inputName, ctx);
-      const { parts, fromChapters } = planParts(info);
+      const info = await this.#probe(ffmpeg, file, inputName, ctx);
+      const chapters = planChapters(info);
       const title = info.title || file.name.replace(/\.[^.]+$/, "");
       const folder = safeName(info.artist ? `${info.artist} - ${title}` : title);
-      const total = parts.reduce((sum, p) => sum + p.end - p.start, 0);
-      const width = Math.max(2, String(parts.length).length);
-      const kind = fromChapters ? "Chapter" : "Part";
-      ctx?.log(
-        fromChapters
-          ? `Found ${parts.length} chapters in "${title}".`
-          : `No chapter markers in "${title}", splitting into ${parts.length} parts of 15 minutes.`,
-      );
+      const total = chapters.reduce((sum, c) => sum + c.end - c.start, 0);
+      const width = Math.max(2, String(chapters.length).length);
+      ctx?.log(`Found ${chapters.length} chapters in "${title}".`);
 
       let done = 0;
-      for (const [i, part] of parts.entries()) {
+      for (const [i, chapter] of chapters.entries()) {
         await ctx?.checkpoint();
-        const label = `${kind} ${i + 1} of ${parts.length}${fileLabel}: ${part.title}`;
+        const label = `Chapter ${i + 1} of ${chapters.length}${fileLabel}: ${chapter.title}`;
         ctx?.progress(label, done / total);
         const outName = "output.mp3";
         let bytes: Uint8Array | undefined;
         // One ffmpeg run per chapter keeps memory to the input plus one chapter.
-        await this.#ffmpeg.execFFmpeg(
+        await ffmpeg.execFFmpeg(
           [
             "-hide_banner",
             "-nostdin",
@@ -172,9 +153,9 @@ class chapterSplitHandler implements FormatHandler {
             "-stats_period",
             "0.5",
             "-ss",
-            part.start.toFixed(3),
+            chapter.start.toFixed(3),
             "-to",
-            part.end.toFixed(3),
+            chapter.end.toFixed(3),
             "-i",
             inputName,
             "-map",
@@ -194,14 +175,12 @@ class chapterSplitHandler implements FormatHandler {
             "-id3v2_version",
             "3",
             "-metadata",
-            `title=${part.title}`,
+            `title=${chapter.title}`,
             "-metadata",
             `album=${title}`,
             ...(info.artist ? ["-metadata", `artist=${info.artist}`] : []),
             "-metadata",
-            `track=${i + 1}/${parts.length}`,
-            "-threads",
-            threads,
+            `track=${i + 1}/${chapters.length}`,
             outName,
           ],
           {
@@ -220,16 +199,15 @@ class chapterSplitHandler implements FormatHandler {
           },
         );
         await ctx?.checkpoint();
-        if (!bytes?.length)
-          throw new Error(`FFmpeg produced no audio for ${kind.toLowerCase()} ${i + 1}.`);
+        if (!bytes?.length) throw new Error(`FFmpeg produced no audio for chapter ${i + 1}.`);
         outputs.push({
-          name: `${String(i + 1).padStart(width, "0")} - ${safeName(part.title)}.mp3`,
+          name: `${String(i + 1).padStart(width, "0")} - ${safeName(chapter.title)}.mp3`,
           path: folder,
           bytes: ownedBytes(bytes),
         });
-        done += part.end - part.start;
+        done += chapter.end - chapter.start;
       }
-      ctx?.log(`Finished "${title}": ${parts.length} MP3 files.`);
+      ctx?.log(`Finished "${title}": ${chapters.length} MP3 files.`);
     }
 
     ctx?.progress("Done!", 1);
