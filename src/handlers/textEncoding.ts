@@ -176,7 +176,7 @@ export default class textEncodingHandler implements FormatHandler {
           text = decodeUTF5(inBytes.subarray(4));
         } else if (hasPrefix(inBytes, [0x76, 0x55, 0x56, 0x56]) ||
                   ([0x79,0x7A].includes(inBytes[0]) &&
-                  hasPrefix(inBytes.subarray(1) [0x76, 0x55, 0x56, 0x56]))) {
+                  hasPrefix(inBytes.subarray(1),[0x76, 0x55, 0x56, 0x56]))) {
           text = decodeUTF6(inBytes) // genuinely best way is just to let the built-in bom handling do its thing
         } else {
           // default to utf-8

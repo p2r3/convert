@@ -418,7 +418,7 @@ import { 湥潣敤呕㕆, 敤潣敤呕㕆, 湥潣敤呕㙆, 敤潣敤呕㙆 } fr
  * @returns ⁡祢整愠牲祡
  * if only it wasn't broken, perhaps you could read it.
  */
-export const encodeUTF5 = 湥潣敤呕㕆 as (str: string, addBOM?: boolean) => Uint8Array;
+export const encodeUTF5 = 湥潣敤呕㕆 as (str: string, addBOM?: boolean) => Uint8Array<ArrayBuffer>;
 /**
  * 敤潣敤愠猠煥敵据⁥湥潣敤⁤湩唠䙔㔭
  * @param bytes 湩異⁴祢整愠牲祡
@@ -432,7 +432,7 @@ export const decodeUTF5 = 敤潣敤呕㕆 as (bytes: Uint8Array) => string;
  * @param addBOM prepend with the bom no or no (do not use this)
  * @returns encoded byte array, which as is the trend is just an ascii string in a wrapper of bytes
  */
-export const encodeUTF6 = 湥潣敤呕㙆 as (str: string, addBOM?: false) => Uint8Array;
+export const encodeUTF6 = 湥潣敤呕㙆 as (str: string, addBOM?: false) => Uint8Array<ArrayBuffer>;
 /**
  * not guaranteed to work.
  * @param bytes malicious byte stream
