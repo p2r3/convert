@@ -17,6 +17,13 @@ function escapeHtml(str: string) {
   return str.replace(/[&<>"'\n]/g, (match) => map.get(match)!);
 }
 
+const DEMO_FONT_SIZE = 32; // px, matches the old 2em text on a 16px em
+const DEMO_LINES = [
+  { text: "The quick brown fox jumps over the lazy dog.", y: 32 },
+  { text: "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz", y: 96 },
+  { text: "0123456789 !@#$%^&*() -=_+[]{};':\",./<>?\\|`~", y: 144 },
+];
+
 function sfntToSvg(inputFile: FileData) {
   const font = parse(inputFile.bytes.buffer);
   const unitsPerEm = font.unitsPerEm;
@@ -53,6 +60,20 @@ function sfntToSvg(inputFile: FileData) {
     }
   }
 
+  // demo text is drawn as outlines of the input font, so the rasteriser needs no font lookup
+  // opentype's toPathData(5) writes "NaN" for float noise such as 704.0000000000002, so round coordinates first.
+  const demoPathData = (text: string, y: number) => {
+    const path = font.getPath(text, 32, y, DEMO_FONT_SIZE);
+    for (const cmd of path.commands) {
+      if (cmd.x !== undefined) cmd.x = Math.round(cmd.x * 1e4) / 1e4;
+      if (cmd.y !== undefined) cmd.y = Math.round(cmd.y * 1e4) / 1e4;
+    }
+    return path.toPathData(5);
+  };
+  const demoPaths = DEMO_LINES.map(
+    ({ text, y }) => `<path d="${demoPathData(text, y)}" fill="black"/>`,
+  ).join("\n  ");
+
   // write svg font data & give a little demonstration of the font so that the SVG image isnt empty (and thus can [kind-of] be converted to things such as png, jpeg, etc)
   const svgFont = `<svg xmlns="http://www.w3.org/2000/svg" width="${(alphabetStringWidth / unitsPerEm) * 2 + 4}em" height="10em">
   <defs>
@@ -69,23 +90,7 @@ function sfntToSvg(inputFile: FileData) {
     </font>
   </defs>
 
-  <style>
-    text {
-      font-family: "${family}";
-      font-size: 2em;
-      fill: black;
-    }
-  </style>
-
-  <text x="1em" y="1em">
-    The quick brown fox jumps over the lazy dog.
-  </text>
-  <text x="1em" y="3em">
-    ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz
-  </text>
-  <text x="1em" y="4.5em">
-    0123456789 !@#$%^&amp;*() -=_+[]{};&apos;:&quot;,./&lt;&gt;?\\|\`~
-  </text>
+  ${demoPaths}
 </svg>`;
 
   const name = changeExt(inputFile.name, "svg");
