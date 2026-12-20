@@ -9,7 +9,8 @@ import normalizeMimeType from "../normalizeMimeType.ts";
 import Formats, { Category, type CategoryType } from "src/Formats.ts";
 import { changeExt, encode, ownedBytes } from "src/common/index.ts";
 import { fetchGzip } from "src/common/gzip.ts";
-import type { FormatOptions } from "src/Settings.ts";
+import { booleanOption, type FormatOptions } from "src/Settings.ts";
+import { canSplitChapters, splitChapters } from "./FFmpeg/chapters.ts";
 
 // ffmpeg sometimes dunno, help it
 const CODEC_PATCHES: Record<string, { add?: string[]; remove?: string[] }> = {
@@ -90,6 +91,8 @@ class FFmpegHandler implements FormatHandler {
       Object.assign(options, { width: true, height: true });
     if (categories.includes(Category.VIDEO) || categories.includes(Category.AUDIO))
       Object.assign(options, { sampleRate: true, channels: true, audioBitrate: true });
+    // see doConvert: only applies to M4A/M4B input, otherwise it changes nothing
+    if (format.internal === "mp3") options.splitChapters = true;
 
     // a single codec is no choice, and FFmpeg picks it by default anyway
     if (video.length > 1 && categories.includes(Category.VIDEO))
@@ -325,6 +328,9 @@ class FFmpegHandler implements FormatHandler {
     // Add .m2ts (Blu-ray BDMV) support — same MPEG-TS container, different extension.
     this.supportedFormats.push(Formats.M2TS.builder("mpegts").from());
 
+    // Add .m4b (audiobook) support - the same MPEG-4 container as .m4a, usually with chapters.
+    this.supportedFormats.push(Formats.M4B.builder("m4a").from());
+
     // Normalize Bink metadata to ensure ".bik" files are detected by extension.
     const binkFormats = this.supportedFormats.filter(
       (f) => f.internal === "bink" || f.format === "bink" || f.extension === "bik",
@@ -397,7 +403,30 @@ class FFmpegHandler implements FormatHandler {
     outputFormat: FileFormat,
     ctx?: ConvertContext,
   ): Promise<FileData[]> {
+    if (booleanOption(ctx?.options, "splitChapters") && canSplitChapters(inputFormat, outputFormat))
+      return this.#convertChapters(inputFiles, inputFormat, outputFormat, ctx);
     return this.doConvertWithArgs(inputFiles, inputFormat, outputFormat, undefined, ctx);
+  }
+
+  /** Each file on its own: one MP3 per chapter, or a single MP3 if it has no chapters. */
+  async #convertChapters(
+    inputFiles: FileData[],
+    inputFormat: FileFormat,
+    outputFormat: FileFormat,
+    ctx?: ConvertContext,
+  ): Promise<FileData[]> {
+    const outputs: FileData[] = [];
+    for (const [i, file] of inputFiles.entries()) {
+      const label = inputFiles.length > 1 ? ` (file ${i + 1} of ${inputFiles.length})` : "";
+      const chapters = await splitChapters(this, file, inputFormat, ctx, label);
+      // If there are no chapters, convert the whole file
+      const parts =
+        chapters ??
+        (await this.doConvertWithArgs([file], inputFormat, outputFormat, undefined, ctx));
+      outputs.push(...parts);
+    }
+    ctx?.progress("Done!", 1);
+    return outputs;
   }
 
   async doConvertWithArgs(

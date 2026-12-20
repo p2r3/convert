@@ -43,6 +43,7 @@ export const Settings = {
   audioBitrate: { category: "audio", label: "Bitrate", unit: "kbps", type: "number", min: 1, integer: true },
   sampleRate: { content: true, category: "audio", label: "Sample rate", unit: "Hz", type: "number", min: 1000, max: 384000, integer: true },
   channels: { content: true, category: "audio", label: "Channels", type: "number", min: 1, max: 8, integer: true },
+  splitChapters: { category: "audio", label: "Split by chapter (M4B/M4A)", type: "boolean" },
   // archive
   compression: { category: "archive", label: "Compression level", type: "number", min: 0, max: 9, integer: true },
 } satisfies Record<string, OptionSpec & { content?: true }>; // content settings are applied at each step
@@ -61,6 +62,12 @@ export type FormatOptions = Record<string, OptionSpec | true>;
 export function numberOption(options: ConvertOptions | undefined, key: string) {
   const value = options?.[key];
   return typeof value === "number" ? value : undefined;
+}
+
+/** The value of a handler's own boolean option. */
+export function booleanOption(options: ConvertOptions | undefined, key: string) {
+  const value = options?.[key];
+  return typeof value === "boolean" ? value : undefined;
 }
 
 /** The value of a handler's own string or enum option. */
