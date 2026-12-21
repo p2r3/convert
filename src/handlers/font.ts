@@ -65,8 +65,9 @@ function sfntToSvg(inputFile: FileData) {
   const demoPathData = (text: string, y: number) => {
     const path = font.getPath(text, 32, y, DEMO_FONT_SIZE);
     for (const cmd of path.commands) {
-      if (cmd.x !== undefined) cmd.x = Math.round(cmd.x * 1e4) / 1e4;
-      if (cmd.y !== undefined) cmd.y = Math.round(cmd.y * 1e4) / 1e4;
+      if (cmd.type === "Z") continue;
+      cmd.x = Math.round(cmd.x * 1e4) / 1e4;
+      cmd.y = Math.round(cmd.y * 1e4) / 1e4;
     }
     return path.toPathData(5);
   };

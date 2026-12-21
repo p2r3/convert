@@ -22,7 +22,12 @@ function makeTestFont(): Uint8Array {
     path.lineTo(0, 700);
     path.close();
     glyphs.push(
-      new Glyph({ name: "g" + ch.codePointAt(0), unicode: ch.codePointAt(0), advanceWidth: 600, path }),
+      new Glyph({
+        name: "g" + ch.codePointAt(0),
+        unicode: ch.codePointAt(0),
+        advanceWidth: 600,
+        path,
+      }),
     );
   }
   const font = new Font({
@@ -51,9 +56,9 @@ test("TTF to SVG draws the demo text as outlines of the input font", async () =>
 
   // first path: first glyph "T" sits at x 32..48 (500 units at 32px), y 9.6..32 (700 units, baseline 32)
   const d = /<path d="([^"]+)"/.exec(text)![1];
-  const cmds = new SVGPathData(d).toAbs().commands as Array<{ x?: number; y?: number }>;
-  const xs = cmds.filter((c) => c.x !== undefined).map((c) => c.x!);
-  const ys = cmds.filter((c) => c.y !== undefined).map((c) => c.y!);
+  const cmds = new SVGPathData(d).toAbs().commands;
+  const xs = cmds.flatMap((c) => ("x" in c ? [c.x] : []));
+  const ys = cmds.flatMap((c) => ("y" in c ? [c.y] : []));
   const firstGlyphXs = xs.slice(0, 4);
   const firstGlyphYs = ys.slice(0, 4);
   expect(Math.min(...firstGlyphXs)).toBeCloseTo(32, 3);
