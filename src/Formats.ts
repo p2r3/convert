@@ -87,6 +87,7 @@ const Formats = {
 
   // audio
   MP3: new FormatDefinition("MP3 Audio", "mp3", "mp3", "audio/mpeg", Category.AUDIO),
+  M4B: new FormatDefinition("MPEG-4 Audiobook", "m4b", "m4b", "audio/mp4", Category.AUDIO),
   WAV: new FormatDefinition("Waveform Audio File Format", "wav", "wav", "audio/wav", Category.AUDIO),
   OGG: new FormatDefinition("Ogg Audio", "ogg", "ogg", "audio/ogg", Category.AUDIO),
   FLAC: new FormatDefinition("Free Lossless Audio Codec", "flac", "flac", "audio/flac", Category.AUDIO),
