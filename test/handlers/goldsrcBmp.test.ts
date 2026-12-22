@@ -11,7 +11,7 @@ test("fitSize snaps to multiples of 16 and keeps within 512", () => {
   expect(fitSize(5000, 10)).toEqual({ width: 512, height: 16 });
 });
 
-test("transparent pixels use the last index, and opaque blue does not", () => {
+test("transparent pixels use the last index, and opaque blue is kept apart from it", () => {
   const { palette, indices } = indexPixels(
     // opaque red, see-through red, just too transparent, just opaque enough, opaque blue
     new Uint8ClampedArray([
@@ -24,7 +24,7 @@ test("transparent pixels use the last index, and opaque blue does not", () => {
   expect(palette.slice(0, 3)).toEqual([
     [255, 0, 0],
     [9, 9, 9],
-    [0, 0, 255],
+    [0, 0, 254],
   ]);
 });
 

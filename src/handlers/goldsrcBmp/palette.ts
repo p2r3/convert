@@ -12,6 +12,8 @@ export type Color = [r: number, g: number, b: number];
 /** GoldSrc treats the last palette entry as transparent in textures whose name starts with "{". */
 const TRANSPARENT_INDEX = 255;
 const TRANSPARENT_COLOR: Color = [0, 0, 255];
+/** Wally turns every pure blue pixel into a hole, so real blue is stored one step darker. */
+const OPAQUE_BLUE: Color = [0, 0, 254];
 /** There is no partial transparency, so anything less opaque than this becomes a hole. */
 const ALPHA_THRESHOLD = 128;
 
@@ -103,7 +105,9 @@ export function indexPixels(rgba: Uint8ClampedArray) {
 
   const indexOf = new Map<number, number>();
   groupColors(colors, TRANSPARENT_INDEX).forEach((group, index) => {
-    palette[index] = averageColor(group);
+    const average = averageColor(group);
+    const isPureBlue = average.every((value, c) => value === TRANSPARENT_COLOR[c]);
+    palette[index] = isPureBlue ? OPAQUE_BLUE : average;
     for (const { color } of group)
       indexOf.set((color[0] << 16) | (color[1] << 8) | color[2], index);
   });
