@@ -1,3 +1,4 @@
+// the game also keeps three smaller copies, each half the last: 16 -> 8 -> 4 -> 2
 const SIZE_STEP = 16;
 const MAX_SIZE = 512;
 

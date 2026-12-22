@@ -3,7 +3,12 @@ import type { Color } from "./palette.ts";
 const FILE_HEADER_SIZE = 14;
 const INFO_HEADER_SIZE = 40;
 
-/** Writes an uncompressed 8-bit BMP. */
+/**
+ * Writes an uncompressed 8-bit BMP.
+ *
+ * file header | image info | palette       | pixels
+ * 14 bytes    | 40 bytes   | 256 x 4 bytes | 1 byte each, bottom row first
+ */
 export function encodeIndexedBmp(
   width: number,
   height: number,

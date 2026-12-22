@@ -14,6 +14,18 @@ import { encodeIndexedBmp } from "./goldsrcBmp/bmp.ts";
 import { indexPixels } from "./goldsrcBmp/palette.ts";
 import { fitSize } from "./goldsrcBmp/size.ts";
 
+/**
+ * PNG -> BMP texture for Half-Life and CS 1.6
+ *
+ *   PNG
+ *    |  fitSize           size.ts     scale it to a size the game takes
+ *    |  indexPixels       palette.ts  turn pixels into palette numbers
+ *    |  encodeIndexedBmp  bmp.ts      write the file
+ *    v
+ *   BMP
+ *
+ * Scale first: scaling mixes new colors.
+ */
 class goldsrcBmpHandler implements FormatHandler {
   public readonly name = "goldsrcBmp";
   public supportedFormats = [

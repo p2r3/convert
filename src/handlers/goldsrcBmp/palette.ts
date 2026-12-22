@@ -1,3 +1,12 @@
+/**
+ * Full RGB for every pixel costs too much, so a pixel only stores its palette number.
+ *
+ *   pixels   0  0  1  255
+ *   palette  0 = grey, 1 = red, ... 255 = hole
+ *
+ * 255 isn't a hole because it's blue. The game just doesn't draw it, we gave it blue.
+ */
+
 export type Color = [r: number, g: number, b: number];
 
 /** GoldSrc treats the last palette entry as transparent in textures whose name starts with "{". */
@@ -50,7 +59,12 @@ function averageColor(colors: ColorCount[]): Color {
   return [Math.round(sum[0] / total), Math.round(sum[1] / total), Math.round(sum[2] / total)];
 }
 
-/** Sorts colors into at most `limit` groups of similar ones, using median cut. */
+/**
+ * Up to 255 colors: each one gets its own spot.
+ * More than that: group similar colors (median cut), each group gets averaged later.
+ *
+ * Tries to keep special colors, like red in a grey image, but a stray pixel can get lost.
+ */
 export function groupColors(colors: ColorCount[], limit: number): ColorCount[][] {
   if (colors.length <= limit) return colors.map((color) => [color]);
 
