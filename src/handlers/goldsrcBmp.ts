@@ -12,13 +12,24 @@ import {
 } from "src/common/canvas.ts";
 import { encodeIndexedBmp } from "./goldsrcBmp/bmp.ts";
 import { indexPixels } from "./goldsrcBmp/palette.ts";
-import { fitSize } from "./goldsrcBmp/size.ts";
+
+// the game also keeps three smaller copies, each half the last: 16 -> 8 -> 4 -> 2
+const SIZE_STEP = 16;
+const MAX_SIZE = 512;
+
+/** The closest size GoldSrc accepts: at most 512px, both sides multiples of 16. */
+export function fitSize(width: number, height: number) {
+  const scale = Math.min(1, MAX_SIZE / Math.max(width, height));
+  const snap = (side: number) =>
+    Math.max(SIZE_STEP, Math.round((side * scale) / SIZE_STEP) * SIZE_STEP);
+  return { width: snap(width), height: snap(height) };
+}
 
 /**
  * PNG -> BMP texture for Half-Life and CS 1.6
  *
  *   PNG
- *    |  fitSize           size.ts     scale it to a size the game takes
+ *    |  fitSize                       scale it to a size the game takes
  *    |  indexPixels       palette.ts  turn pixels into palette numbers
  *    |  encodeIndexedBmp  bmp.ts      write the file
  *    v

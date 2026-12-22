@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
+import { fitSize } from "../../src/handlers/goldsrcBmp.ts";
 import { encodeIndexedBmp } from "../../src/handlers/goldsrcBmp/bmp.ts";
 import { groupColors, indexPixels } from "../../src/handlers/goldsrcBmp/palette.ts";
-import { fitSize } from "../../src/handlers/goldsrcBmp/size.ts";
 
 test("fitSize snaps to multiples of 16 and keeps within 512", () => {
   expect(fitSize(64, 128)).toEqual({ width: 64, height: 128 });
