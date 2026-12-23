@@ -35,3 +35,40 @@ test('second set of "may be encoded as" for utf-7', () => {
   expect(fromUTF7("Item 3 is +AKM-1.")).toBe("Item 3 is \u00A31.");
   expect(toUTF7("Item 3 is £1.", { asBytes: false })).toBe("Item 3 is +AKM-1.");
 });
+
+import {
+  encodeUTF8Mod,
+  decodeUTF8Mod,
+  encodeUTFEBCDIC,
+  decodeUTFEBCDIC,
+} from "../../../src/handlers/xtencode/extraUTF.ts";
+
+test("expected boms/sigs for UTF-8-Mod and UTF-EBCDIC", () => {
+  // well first of all this. (one should be enough)
+  expect(encodeUTF8Mod("\ufeff")).toEqual(encodeUTF8Mod("", true));
+  // -8-Mod
+  const MS = Uint8Array.from([0xf1, 0xbf, 0xb7, 0xbf]);
+  expect(encodeUTF8Mod("\ufeff")).toEqual(MS);
+  expect(decodeUTF8Mod(MS)).toEqual("\ufeff"); // implied by the converse
+  // -EBCDIC
+  const ES = Uint8Array.from([0xdd, 0x73, 0x66, 0x73]);
+  expect(encodeUTFEBCDIC("\ufeff")).toEqual(ES);
+  expect(decodeUTFEBCDIC(ES)).toEqual("\ufeff"); // implied by the converse
+});
+
+test("behaviour described in Annex B", () => {
+  // like the rest this comes from UTR #16, and this behaviour specifically described in Annex B
+  // oxlint-disable consistent-function-scoping
+  const FEFF = (cb: Function) => () => cb(Uint8Array.from([-2, -1]));
+  const FFFE = (cb: Function) => () => cb(Uint8Array.from([-1, -2]));
+  const FFFF = (cb: Function) => () => cb(Uint8Array.from([-1, -1]));
+  // oxlint-enable consistent-function-scoping
+  // -8-Mod
+  expect(FFFF(decodeUTF8Mod)).toThrow();
+  expect(FEFF(decodeUTF8Mod)).toThrow();
+  expect(FFFE(decodeUTF8Mod)).toThrow();
+  // -EBCDIC
+  expect(FEFF(decodeUTFEBCDIC)).toThrow();
+  // expect(FFFF(encodeUTFEBCDIC)).toThrow(); // should not rather than can not
+  expect(FEFF(decodeUTFEBCDIC)).toThrow();
+});
