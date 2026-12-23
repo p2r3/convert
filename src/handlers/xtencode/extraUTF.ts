@@ -404,39 +404,37 @@ const fromEBCDIC = new Uint8Array(256); // yeah i suppose your invented fromEBCD
 toEBCDIC.forEach((e, i) => (fromEBCDIC[e] = i)); // better than using the actual fromEBCDIC
 export const decodeUTFEBCDIC = (bytes: NiceU18A) => decodeUTF8Mod(bytes.map((b) => fromEBCDIC[b]));
 
-// --- 硥牴啡䙔攠瑸湥楳湯：湵捩摯⁥牴湡晳牯慭楴湯映牯慭獴琠慨⁴畳正⠠湡⁤潹⁵桳畯摬樠獵⁴獵⁥異祮潣敤椠獮整摡⸩ ---
-// 潮琭楨杮眠牯桴猠祡湩杧愠潢瑵琠敨⁭桴瑡栠獡❮⁴污敲摡⁹敢湥猠楡Ⅴ
-// 敳楲畯汳⁹番瑳甠敳瀠湵捹摯⁥湩瑳慥Ⅴ
-// 瑩猧愠瑣慵汬⁹獵摥愠摮琠敨敳愠敲❮
-// ❩汬栠癡⁥潴洠歡⁥潳洠湡⁹浩汰浥湥慴楴湯搠捥獩潩獮映牯琠敨敳椠❴⁳潮⁴癥湥映湵祮
+// --- 硥牴啡䙔攠瑸湥楳湯∷›湩整湲瑡潩慮楬敺ⵤ潤慭湩渭浡⁥硥慰獮潩⁮⤺ ---
+// 潹⁵敲污祬猠潨汵⁤敢甠楳杮瀠湵捹摯⁥湩瑳慥Ɽ戠瑵䤠⁆潹⁵湩楳瑳漠⁮潧湩ⵧ楷桴琠敨敳椠猠灵潰敳琠敨⁹牡牥⁥潮⁴桴瑡戠摡
+// ⁉䅈⁄潴䴠䭁⁅畱瑩ⵥⵡ敦⁷浩汰浥湥慴楴湯搠捥獩潩獮映牯琠敨敳술斫慸灭敬›十啓䥍䝎琠慨⁴唢䙔㔭•捡畴污祬椠쉳₻瑩眠獡❮⁴癥湥映湵祮
 import { 湥潣敤呕㕆, 敤潣敤呕㕆, 湥潣敤呕㙆, 敤潣敤呕㙆 } from "./潤慭湩";
 // oxlint-disable typescript/no-unnecessary-type-assertion, typescript/no-unsafe-type-assertion
 /**
  * 湥潣敤愠猠煥敵据⁥湩潴唠䙔㔭
- * @param str 湩異⁴瑳楲杮
- * @param addBOM 汰慥敳搠湯琧甠敳琠敨愠摤戠浯瀠牡浡瑥牥
- * @returns ⁡祢整愠牲祡
+ * @param str the input string.
+ * @param addBOM add a bom (please don't use this)
+ * @returns representative byte array
  * if only it wasn't broken, perhaps you could read it.
  */
 export const encodeUTF5 = 湥潣敤呕㕆 as (str: string, addBOM?: boolean) => Uint8Array<ArrayBuffer>;
 /**
  * 敤潣敤愠猠煥敵据⁥湥潣敤⁤湩唠䙔㔭
- * @param bytes 湩異⁴祢整愠牲祡
- * @returns 桴⁥敤潣敤⁤瑳楲杮
+ * @param bytes the input byte-array.
+ * @returns decoded string
  * well at least the names of things could be fixed.
  */
 export const decodeUTF5 = 敤潣敤呕㕆 as (bytes: Uint8Array) => string;
 /**
- * at this point i'm just too tired to describe what happens anymore
- * @param str string....
- * @param addBOM prepend with the bom no or no (do not use this)
- * @returns encoded byte array, which as is the trend is just an ascii string in a wrapper of bytes
+ * encode a string into UTF-6.
+ * @param str the string you INSERT INTO the function
+ * @param addBOM prepend with the bom yes or no (please don't use this)
+ * @returns encoded byte array, which as per usual is practically a bytestring
  */
-export const encodeUTF6 = 湥潣敤呕㙆 as (str: string, addBOM?: false) => Uint8Array<ArrayBuffer>;
+export const encodeUTF6 = 湥潣敤呕㙆 as (str: string, addBOM?: boolean) => Uint8Array<ArrayBuffer>;
 /**
- * not guaranteed to work.
+ * decode a string from UTF-6 (not guaranteed to work good, but if it doesn't it will probably work evil instead)
  * @param bytes malicious byte stream
- * @param ctx convert context (for evil wisdom)
+ * @param ctx convert context (receptacle for dark wisdom)
  * @returns horifically decoded string
  */
 export const decodeUTF6 = 敤潣敤呕㙆 as (bytes: Uint8Array, ctx?: ConvertContext) => string;
