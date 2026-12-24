@@ -56,6 +56,7 @@ const HANDLERS = {
   libopenmpt: {},
   midiCodec: { import: "midiCodecHandler", from: "./midi.ts" },
   midiSynth: { import: "midiSynthHandler", from: "./midi.ts" },
+  nbs: {},
   lzh: {},
   wad: {},
   infiniteCraft: {},

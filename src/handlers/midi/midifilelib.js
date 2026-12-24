@@ -5,9 +5,14 @@
  * stringToTable(text)       -> event table (inverse of tableToString)
  * buildMidi(table)          -> Uint8Array MIDI binary (inverse of extractEvents)
  */
+/** @import {EventTable, EventUnion} from "./midifilelib.types.ts" */
 
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
+/**
+ * @param {number} midi
+ * @returns {string}
+ */
 function noteName(midi) {
   return NOTE_NAMES[midi % 12] + (Math.floor(midi / 12) - 1);
 }
@@ -234,7 +239,7 @@ const META_NAMES = {
 /**
  * Parse all tracks of a MIDI file.
  * @param {Uint8Array} midiBytes
- * @returns {Array<Object>} flat table of event objects
+ * @returns {EventTable} flat table of event objects
  */
 export function extractEvents(midiBytes) {
   const bytes = midiBytes instanceof Uint8Array ? midiBytes : new Uint8Array(midiBytes);
@@ -250,6 +255,7 @@ export function extractEvents(midiBytes) {
 
   const ticksPerBeat = division & 0x8000 ? null : division; // null = SMPTE
 
+  /** @type {EventTable} */
   const events = [];
 
   // Push a synthetic header event
@@ -300,6 +306,7 @@ export function extractEvents(midiBytes) {
 
       const statusByte = bytes[pos];
 
+      /** @type {EventUnion} */
       let ev = { track: trackIdx, tick, absoluteSec };
 
       if (statusByte === 0xff) {
@@ -499,7 +506,7 @@ export function extractEvents(midiBytes) {
 
 /**
  * Convert an event table to a newline-separated human-readable string.
- * @param {Array<Object>} table
+ * @param {EventTable} table
  * @returns {string}
  */
 export function tableToString(table) {
@@ -658,7 +665,7 @@ function buildMetaData(ev) {
 /**
  * Parse the text produced by tableToString back into an event table.
  * @param {string} text
- * @returns {Array<Object>}
+ * @returns {EventTable}
  */
 export function stringToTable(text) {
   const table = [];
@@ -807,7 +814,7 @@ export function stringToTable(text) {
 
 /**
  * Build a MIDI binary from an event table (inverse of extractEvents).
- * @param {Array<Object>} table
+ * @param {EventTable} table
  * @returns {Uint8Array}
  */
 export function buildMidi(table) {
@@ -918,7 +925,7 @@ export function buildMidi(table) {
 
 /**
  * Append a note-on + note-off pair to an event array (in-place).
- * @param {Array<Object>} events       target array
+ * @param {EventTable} events       target array
  * @param {number}        track        MIDI track index
  * @param {number}        channel      MIDI channel (0–15)
  * @param {number}        tick         start tick
@@ -954,7 +961,7 @@ export function addNote(events, track, channel, tick, note, durationTicks, veloc
 /**
  * Prepend a MIDI file header event and a tempo meta event to an event array (in-place).
  * Call this after all notes are already in the array so numTracks is computed correctly.
- * @param {Array<Object>} events       event array
+ * @param {EventTable} events       event array
  * @param {number}        ticksPerBeat ticks per quarter note
  * @param {number}        bpm          tempo in beats per minute
  * @param {number}        [format=0]   MIDI file format (0 = single track)
@@ -1007,7 +1014,7 @@ function freqToMidi(hz) {
  *   .      – dotted (x1.5 duration)
  *
  * @param {string} text
- * @returns {Array<Object>}
+ * @returns {EventTable}
  */
 export function parseRtttl(text) {
   const parts = text.trim().split(":");
@@ -1105,7 +1112,7 @@ export function parseRtttl(text) {
  * dur    – duration in beats
  *
  * @param {string} text
- * @returns {Array<Object>}
+ * @returns {EventTable}
  */
 export function parseGrubTune(text) {
   // Try to extract from GRUB_INIT_TUNE="..." wrapper first
@@ -1134,6 +1141,7 @@ export function parseGrubTune(text) {
   const bpm = nums[0];
   if (bpm <= 0) throw new Error("Invalid GRUB init tune: tempo must be positive");
 
+  /** @type {EventTable} */
   const events = [];
   let tick = 0;
 
@@ -1311,7 +1319,7 @@ function midiNoteToRtttl(note) {
  * The most common octave and duration become the header defaults so that
  * individual tokens can omit them when they match.
  *
- * @param {Array}  table - event table from extractEvents()
+ * @param {EventTable}  table - event table from extractEvents()
  * @param {string} [name] - song name (default "song")
  * @returns {string} RTTTL string
  */
@@ -1377,7 +1385,7 @@ export function tableToRtttl(table, name) {
  * Duration is expressed as a decimal beat count (1 = one beat at the given BPM).
  * Rests are encoded as freq=0 with the gap duration in beats.
  *
- * @param {Array} table - event table from extractEvents()
+ * @param {EventTable} table - event table from extractEvents()
  * @returns {string} e.g. GRUB_INIT_TUNE="120 440 1 0 0.5 494 1"
  */
 export function tableToGrubTune(table) {
@@ -1428,7 +1436,7 @@ export function tableToGrubTune(table) {
  * @param {Uint8ClampedArray} pixels - RGBA pixel data from ImageData.data
  * @param {number} imageWidth
  * @param {number} imageHeight
- * @returns {Array} event table compatible with buildMidi()
+ * @returns {EventTable} event table compatible with buildMidi()
  */
 export function pngToMidi(pixels, imageWidth, imageHeight) {
   const SAMPLE_RATE = 34000;
@@ -1632,7 +1640,7 @@ export function pngToMidi(pixels, imageWidth, imageHeight) {
  * Returns { pixels: Uint8ClampedArray, width, height } for the caller to
  * blit onto a canvas and encode as PNG.
  *
- * @param {Array} table - event table from extractEvents() or buildMidi() parsing
+ * @param {EventTable} table - event table from extractEvents() or buildMidi() parsing
  * @returns {{ pixels: Uint8ClampedArray<ArrayBuffer>, width: number, height: number }}
  */
 export function midiToPng(table) {
