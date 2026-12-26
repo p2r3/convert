@@ -487,7 +487,7 @@ class FFmpegHandler implements FormatHandler {
       command.push("-b:v", "15M", "-b:a", "192k");
     } else if (outputFormat.internal === "webp") {
       command.push("-loop", "0");
-    } else if (outputFormat.format === "ogv") {
+    } else if (outputFormat.internal === "ogv") {
       command.push(
         "-c:v",
         "libtheora",
