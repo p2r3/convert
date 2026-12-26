@@ -14,7 +14,7 @@ import { canSplitChapters, splitChapters } from "./FFmpeg/chapters.ts";
 
 // ffmpeg sometimes dunno, help it
 const CODEC_PATCHES: Record<string, { add?: string[]; remove?: string[] }> = {
-  ogg: { add: ["vp8", "opus", "flac", "speex"] },
+  ogg: { add: ["theora", "vorbis", "vp8", "opus", "flac", "speex"] },
   mpegts: { add: ["mpeg1video", "h264", "hevc", "av1", "mp3", "aac", "ac3", "eac3", "opus"] },
   mp4: { remove: ["vorbis"] },
   flv: { remove: ["h263", "mpeg4"] },
@@ -320,6 +320,9 @@ class FFmpegHandler implements FormatHandler {
     // Add .wmv (Windows Media Video) support - uses ASF container
     this.supportedFormats.push(Formats.WMV.builder("asf").fromTo());
 
+    // Add .ogv (Ogg Theora video) - uses the ogg container
+    this.supportedFormats.push(Formats.OGV.builder("ogg").fromTo());
+
     // Add .mts (AVCHD) support — camcorder footage using the MPEG-TS container.
     // FFmpeg auto-discovers "mpegts" but assigns the ".ts" extension, leaving
     // ".mts" files (JVC, Sony, Panasonic AVCHD camcorders) unrecognised.
@@ -484,6 +487,19 @@ class FFmpegHandler implements FormatHandler {
       command.push("-b:v", "15M", "-b:a", "192k");
     } else if (outputFormat.internal === "webp") {
       command.push("-loop", "0");
+    } else if (outputFormat.format === "ogv") {
+      command.push(
+        "-c:v",
+        "libtheora",
+        "-q:v",
+        "5",
+        "-speed_level",
+        "2",
+        "-c:a",
+        "libvorbis",
+        "-q:a",
+        "5",
+      );
     }
     if (filters.length && !command.includes("-vf")) command.push(...vf());
     if (options.fps) command.push("-r", String(options.fps));
