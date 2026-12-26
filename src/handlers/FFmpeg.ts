@@ -320,6 +320,9 @@ class FFmpegHandler implements FormatHandler {
     // Add .wmv (Windows Media Video) support - uses ASF container
     this.supportedFormats.push(Formats.WMV.builder("asf").fromTo());
 
+    // Add .ogv (Ogg Theora video) - uses the ogg container
+    this.supportedFormats.push(Formats.OGV.builder("ogg").from());
+
     // Add .mts (AVCHD) support — camcorder footage using the MPEG-TS container.
     // FFmpeg auto-discovers "mpegts" but assigns the ".ts" extension, leaving
     // ".mts" files (JVC, Sony, Panasonic AVCHD camcorders) unrecognised.
