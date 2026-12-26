@@ -93,6 +93,7 @@ export default class pptxRendererHandler implements FormatHandler {
     stagingRoot.style.top = "0";
     stagingRoot.style.pointerEvents = "none";
     stagingRoot.style.background = "#ffffff";
+    stagingRoot.style.color = "#000000";
     stagingRoot.style.zIndex = "-1";
     document.body.appendChild(stagingRoot);
 
