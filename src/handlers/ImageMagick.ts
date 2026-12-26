@@ -125,83 +125,90 @@ class ImageMagickHandler implements FormatHandler {
 
     ctx?.log(`Initialising ImageMagick for ${inputFiles.length} files...`);
 
-    await ctx?.checkpoint();
-    const bytes = await new Promise<Uint8Array<ArrayBuffer>>((resolve) => {
-      MagickImageCollection.use((outputCollection) => {
-        let processedCount = 0;
-        for (const inputFile of inputFiles) {
-          const progressMsg = `Reading ${inputFile.name}...`;
-          ctx?.progress(progressMsg, processedCount / inputFiles.length);
-          ctx?.log(progressMsg);
+    const formatInfo = Magick.supportedFormats.find((f) => f.format === outputMagickFormat);
+    const groups =
+      formatInfo?.supportsMultipleFrames === false
+        ? inputFiles.map((file) => [file])
+        : [inputFiles];
+    const outputFiles: FileData[] = [];
+    let processedCount = 0;
 
-          if (inputFormat.format === "rgb") {
-            // Guess how big the Image should be
-            inputSettings.width = Math.sqrt(inputFile.bytes.length / 3);
-            inputSettings.height = inputSettings.width;
-            ctx?.log(
-              `Detected RAW RGB format. Guessed dimensions: ${inputSettings.width}x${inputSettings.height}`,
-              "debug",
-            );
-          }
-          MagickImageCollection.use((fileCollection) => {
-            fileCollection.read(inputFile.bytes, inputSettings);
-            ctx?.log(
-              `Successfully read ${inputFile.name}. Found ${fileCollection.length} sub-images/frames.`,
-              "debug",
-            );
+    for (const group of groups) {
+      await ctx?.checkpoint();
+      const bytes = await new Promise<Uint8Array<ArrayBuffer>>((resolve) => {
+        MagickImageCollection.use((outputCollection) => {
+          for (const inputFile of group) {
+            const progressMsg = `Reading ${inputFile.name}...`;
+            ctx?.progress(progressMsg, processedCount / inputFiles.length);
+            ctx?.log(progressMsg);
 
-            let frameIndex = 0;
-            while (fileCollection.length > 0) {
-              const image = fileCollection.shift();
-              if (!image) break;
-
-              if (outputFormat.format === "ico" && (image.width > 256 || image.height > 256)) {
-                ctx?.log(
-                  `Image ${inputFile.name} frame ${frameIndex} too large for ICO (${image.width}x${image.height}). Resizing to 256x256...`,
-                  "warn",
-                );
-                const geometry = new MagickGeometry(256, 256);
-                image.resize(geometry);
-              }
-
-              if (width || height) {
-                const size = resolveSize(image.width, image.height, { width, height });
-                const geometry = new MagickGeometry(size.width, size.height);
-                geometry.ignoreAspectRatio = true;
-                image.resize(geometry);
-              }
-              if (quality) image.quality = quality;
-
-              if (flattenAlpha && image.hasAlpha) {
-                image.backgroundColor = MagickColors.White;
-                image.alpha(AlphaAction.Remove);
-              }
-
-              outputCollection.push(image);
-              frameIndex++;
+            if (inputFormat.format === "rgb") {
+              // Guess how big the Image should be
+              inputSettings.width = Math.sqrt(inputFile.bytes.length / 3);
+              inputSettings.height = inputSettings.width;
+              ctx?.log(
+                `Detected RAW RGB format. Guessed dimensions: ${inputSettings.width}x${inputSettings.height}`,
+                "debug",
+              );
             }
+            MagickImageCollection.use((fileCollection) => {
+              fileCollection.read(inputFile.bytes, inputSettings);
+              ctx?.log(
+                `Successfully read ${inputFile.name}. Found ${fileCollection.length} sub-images/frames.`,
+                "debug",
+              );
+
+              let frameIndex = 0;
+              while (fileCollection.length > 0) {
+                const image = fileCollection.shift();
+                if (!image) break;
+
+                if (outputFormat.format === "ico" && (image.width > 256 || image.height > 256)) {
+                  ctx?.log(
+                    `Image ${inputFile.name} frame ${frameIndex} too large for ICO (${image.width}x${image.height}). Resizing to 256x256...`,
+                    "warn",
+                  );
+                  const geometry = new MagickGeometry(256, 256);
+                  image.resize(geometry);
+                }
+
+                if (width || height) {
+                  const size = resolveSize(image.width, image.height, { width, height });
+                  const geometry = new MagickGeometry(size.width, size.height);
+                  geometry.ignoreAspectRatio = true;
+                  image.resize(geometry);
+                }
+                if (quality) image.quality = quality;
+
+                if (flattenAlpha && image.hasAlpha) {
+                  image.backgroundColor = MagickColors.White;
+                  image.alpha(AlphaAction.Remove);
+                }
+
+                outputCollection.push(image);
+                frameIndex++;
+              }
+            });
+            processedCount++;
+          }
+
+          const writingMsg = `Encoding output as ${outputFormat.extension}...`;
+          ctx?.progress(writingMsg, (processedCount - 0.1) / inputFiles.length);
+          ctx?.log(writingMsg);
+
+          outputCollection.write(outputMagickFormat, (bytes) => {
+            resolve(new Uint8Array(bytes));
           });
-          processedCount++;
-        }
-
-        const writingMsg = `Encoding output as ${outputFormat.extension}...`;
-        ctx?.progress(writingMsg, 0.9);
-        ctx?.log(writingMsg);
-
-        outputCollection.write(outputMagickFormat, (bytes) => {
-          resolve(new Uint8Array(bytes));
         });
       });
-    });
 
-    const name = changeExt(inputFiles[0].name, outputFormat.extension);
+      const name = changeExt(group[0].name, outputFormat.extension);
+      outputFiles.push({ bytes, name });
+      ctx?.log(`Encoded ${name} (${bytes.length} bytes)`);
+    }
 
     ctx?.progress("Conversion complete!", 1);
-    ctx?.log(
-      `Successfully converted ${inputFiles.length} files to ${name} (${bytes.length} bytes)`,
-    );
-
-    return [{ bytes, name }];
+    return outputFiles;
   }
 }
 
