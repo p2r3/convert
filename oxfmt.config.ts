@@ -6,6 +6,7 @@ export const ignorePatterns = [
   "src/handlers/index.ts",
   "src/ui/popularity.json",
   "test/resources/**",
+  "src/handlers/xtencode/潤慭湩.ts",
 ];
 
 export default defineConfig({ ignorePatterns });
