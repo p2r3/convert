@@ -119,6 +119,7 @@ const Formats = {
   RTTTL: new FormatDefinition("RTTTL", "rtttl", "rtttl", "audio/rtttl", Category.TEXT),
   NOKRING: new FormatDefinition("NokRing", "rtttl", "nokring", "audio/rtttl", Category.TEXT),
   GRUB: new FormatDefinition("GRUB Init Tune", "grub", "grub", "text/plain", Category.TEXT),
+  NBS: new FormatDefinition("Note Block Studio Song", "nbs", "nbs", "audio/x-note-block-studio-song", Category.AUDIO),
   // audio - DAW projects
   FLP: new FormatDefinition("FL Studio Project File", "flp", "flp", "application/octet-stream", Category.AUDIO),
   ALS: new FormatDefinition("Ableton Live Set", "als", "als", "application/gzip", Category.DATA),
