@@ -125,6 +125,7 @@ const Formats = {
 
   // text
   TEXT: new FormatDefinition("Plain Text", "text", "txt", "text/plain", Category.TEXT),
+  LRC: new FormatDefinition("LRC lyrics", "lrc", "lrc", "text/x-lrc", Category.TEXT),
   TEXT_UTF8_NO_BOM: new FormatDefinition("Plain Text (UTF-8 without BOM)", "UTF-8 without BOM", "txt", "text/plain; charset=UTF-8 without BOM", Category.TEXT),
   TEXT_UTF8_BOM: new FormatDefinition("Plain Text (UTF-8 with BOM)", "UTF-8 with BOM", "txt", "text/plain; charset=UTF-8 with BOM", Category.TEXT),
   TEXT_UTF16LE: new FormatDefinition("Plain Text (UTF-16 LE)", "UTF-16 LE", "txt", "text/plain; charset=UTF-16LE", Category.TEXT),

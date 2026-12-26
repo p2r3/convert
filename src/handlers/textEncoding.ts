@@ -1,6 +1,6 @@
 import Formats from "src/Formats.ts";
 import type { FormatHandler, FileData, FileFormat } from "../FormatHandler.ts";
-import { decode, encode } from "src/common/index.ts";
+import { changeExt, decode, encode } from "src/common/index.ts";
 import { toUTF1, fromUTF1, toUTF7, fromUTF7 } from "./xtencode/extraUTF.ts";
 /* oxfmt-ignore */ import { encodeUTF8Mod, decodeUTF8Mod, encodeUTFEBCDIC, decodeUTFEBCDIC } from "./xtencode/extraUTF.ts";
 
@@ -96,6 +96,7 @@ function decodeUsingTextDecoder(bytes: Uint8Array, label: string) {
 export default class textEncodingHandler implements FormatHandler {
   public readonly name = "textEncoding";
   public supportedFormats = [
+    Formats.LRC.builder("lrc").lossless().from(),
     Formats.TEXT.builder("txt").lossless().fromTo(), // May or may not have BOM depending on browser
     Formats.TEXT_UTF8_NO_BOM.builder("utf8NB").lossless().to(), // In case the broeser defaults to with BOM, we can choose to force BOMless UTF-8.
     Formats.TEXT_UTF8_BOM.builder("utf8WB").lossless().to(), // UTF8 with forced BOM.
@@ -116,8 +117,14 @@ export default class textEncodingHandler implements FormatHandler {
 
   async doConvert(inputFiles: FileData[], inputFormat: FileFormat, outputFormat: FileFormat) {
     const results: FileData[] = [];
+    const isLrc = inputFormat.internal === "lrc";
     for (const file of inputFiles) {
+      const name = isLrc ? changeExt(file.name, outputFormat.extension) : file.name;
       const inBytes = file.bytes;
+      if (isLrc && outputFormat.internal === "txt") {
+        results.push({ name, bytes: inBytes });
+        continue;
+      }
       let text = "";
 
       // Determine input encoding: prefer inputFormat.internal when present
@@ -216,7 +223,7 @@ export default class textEncodingHandler implements FormatHandler {
         outBytes = encode(text);
       }
 
-      results.push({ name: file.name, bytes: outBytes });
+      results.push({ name, bytes: outBytes });
     }
     return results;
   }
