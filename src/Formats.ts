@@ -30,6 +30,9 @@ export function isCategory(value: string): value is CategoryType {
  */
 // oxfmt-ignore
 const Formats = {
+  // keys
+  OPENSSH_KEY: new FormatDefinition("OpenSSH private key", "openssh-key", "key", "application/x-openssh-key", Category.DATA),
+  PPK: new FormatDefinition("PuTTY private key", "ppk", "ppk", "application/x-putty-private-key", Category.DATA),
   // images
   PNG: new FormatDefinition("Portable Network Graphics", "png", "png", "image/png", Category.IMAGE),
   APNG: new FormatDefinition("Animated Portable Network Graphics", "apng", "apng", "image/png", Category.IMAGE),
