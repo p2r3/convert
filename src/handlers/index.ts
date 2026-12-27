@@ -108,6 +108,7 @@ const HANDLERS = {
   jxr: {},
   bruh: {},
   goldsrcBmp: {},
+  xspf: {},
   sshKey: {},
 } as const;
 
