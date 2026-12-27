@@ -7,6 +7,9 @@ import type { ConvertContext } from "src/ui/ProgressStore.ts";
 import { numberOption } from "src/Settings.ts";
 
 const DEFAULT_SCALE = 2;
+const RENDER_OPTIONS = {
+  scale: { type: "number", label: "Render scale", unit: "×", min: 0.5, max: 4 },
+} as const;
 
 async function waitForSlideToSettle(element: HTMLElement): Promise<void> {
   const imagePromises = Array.from(element.querySelectorAll("img"))
@@ -28,8 +31,8 @@ async function waitForSlideToSettle(element: HTMLElement): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 100));
 }
 
-async function canvasToPngDataUrl(canvas: HTMLCanvasElement): Promise<string> {
-  const blob = await new Promise<Blob>((resolve, reject) => {
+function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (!blob) {
         reject(new Error("Failed to encode rendered slide as PNG."));
@@ -38,8 +41,10 @@ async function canvasToPngDataUrl(canvas: HTMLCanvasElement): Promise<string> {
       resolve(blob);
     }, "image/png");
   });
+}
 
-  return await new Promise<string>((resolve, reject) => {
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.addEventListener("load", () =>
       typeof reader.result === "string"
@@ -59,9 +64,8 @@ export default class pptxRendererHandler implements FormatHandler {
   public readonly name = "pptxRenderer";
   public supportedFormats = [
     Formats.PPTX.builder("pptx").from(),
-    Formats.PDF.builder("pdf")
-      .options({ scale: { type: "number", label: "Render scale", unit: "×", min: 0.5, max: 4 } })
-      .to(),
+    Formats.PDF.builder("pdf").options(RENDER_OPTIONS).to(),
+    Formats.PNG.builder("png").options(RENDER_OPTIONS).to(),
   ];
   public ready = false;
   public offload = false; // dom heavy
@@ -81,7 +85,7 @@ export default class pptxRendererHandler implements FormatHandler {
     ctx?: ConvertContext,
   ): Promise<FileData[]> {
     if (!this.ready) throw new Error("Handler not initialized.");
-    if (inputFormat.internal !== "pptx" || outputFormat.internal !== "pdf") {
+    if (inputFormat.internal !== "pptx" || !["pdf", "png"].includes(outputFormat.internal)) {
       throw new Error("Invalid conversion requested.");
     }
 
@@ -109,12 +113,15 @@ export default class pptxRendererHandler implements FormatHandler {
 
         const pageFormat: [number, number] = [presentation.width, presentation.height];
         const orientation = presentation.width >= presentation.height ? "landscape" : "portrait";
-        const pdf = new jsPDF({
-          orientation,
-          unit: "px",
-          format: pageFormat,
-          compress: true,
-        });
+        const pdf =
+          outputFormat.internal === "pdf"
+            ? new jsPDF({
+                orientation,
+                unit: "px",
+                format: pageFormat,
+                compress: true,
+              })
+            : null;
         const mediaUrlCache = new Map<string, string>();
 
         for (const [slideIndex, slide] of presentation.slides.entries()) {
@@ -139,8 +146,16 @@ export default class pptxRendererHandler implements FormatHandler {
               windowWidth: presentation.width,
               windowHeight: presentation.height,
             });
-            const pngDataUrl = await canvasToPngDataUrl(canvas);
+            const pngBlob = await canvasToPngBlob(canvas);
+            if (!pdf) {
+              outputFiles.push({
+                name: changeExt(inputFile.name, "png", `_${slideIndex}`),
+                bytes: await pngBlob.bytes(),
+              });
+              continue;
+            }
 
+            const pngDataUrl = await blobToDataUrl(pngBlob);
             if (slideIndex > 0) {
               pdf.addPage(pageFormat, orientation);
             }
@@ -160,6 +175,7 @@ export default class pptxRendererHandler implements FormatHandler {
           }
         }
 
+        if (!pdf) continue;
         const pdfBytes = new Uint8Array(pdf.output("arraybuffer"));
         outputFiles.push({
           name: changeExt(inputFile.name, "pdf"),
