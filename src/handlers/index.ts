@@ -108,6 +108,7 @@ const HANDLERS = {
   jxr: {},
   bruh: {},
   goldsrcBmp: {},
+  xspf: {},
 } as const;
 
 // handlers can only be named things listed above

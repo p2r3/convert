@@ -144,6 +144,8 @@ const Formats = {
   BSON: new FormatDefinition("Binary JSON", "bson", "bson", "application/bson", Category.DATA),
   TOON: new FormatDefinition("Token-Oriented Object Notation", "toon", "toon", "text/toon", Category.DATA),
   XML: new FormatDefinition("Extensible Markup Language", "xml", "xml", "application/xml", Category.DATA),
+  XSPF: new FormatDefinition("XML Shareable Playlist Format", "xspf", "xspf", "application/xspf+xml", Category.DATA),
+  JSPF: new FormatDefinition("JSON Shareable Playlist Format", "jspf", "jspf", "application/jspf+json", Category.DATA),
   YML: new FormatDefinition("YAML Ain't Markup Language", "yaml", "yml", "application/yaml", Category.DATA),
   TOML: new FormatDefinition("Tom's Obvious, Minimal Language", "toml", "toml", "application/toml", Category.DATA),
   INI: new FormatDefinition("Initialization file", "ini", "ini", "text/plain", Category.DATA),
