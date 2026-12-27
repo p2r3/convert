@@ -30,9 +30,6 @@ export function isCategory(value: string): value is CategoryType {
  */
 // oxfmt-ignore
 const Formats = {
-  // keys
-  OPENSSH_KEY: new FormatDefinition("OpenSSH private key", "openssh-key", "key", "application/x-openssh-key", Category.DATA),
-  PPK: new FormatDefinition("PuTTY private key", "ppk", "ppk", "application/x-putty-private-key", Category.DATA),
   // images
   PNG: new FormatDefinition("Portable Network Graphics", "png", "png", "image/png", Category.IMAGE),
   APNG: new FormatDefinition("Animated Portable Network Graphics", "apng", "apng", "image/png", Category.IMAGE),
@@ -310,6 +307,10 @@ const Formats = {
   GMD: new FormatDefinition("GDShare Level", "gmd", "gmd", "application/x-gmd+xml", Category.DATA),
   GMD2: new FormatDefinition("GDShare Level Archive", "gmd2", "gmd2", "application/x-gmd2+zip", [Category.ARCHIVE, Category.DATA]),
   GDLVL: new FormatDefinition("Geometry Dash Level", "gdlvl", "gdlvl", "application/x-gdlvl", Category.DATA),
+
+  // keys
+  OPENSSH_KEY: new FormatDefinition("OpenSSH private key", "openssh-key", "key", "application/x-openssh-key", Category.DATA),
+  PPK: new FormatDefinition("PuTTY private key", "ppk", "ppk", "application/x-putty-private-key", Category.DATA),
 };
 
 export default Formats;
