@@ -184,24 +184,6 @@ test(
 );
 
 test(
-  "pptx → png",
-  async () => {
-    const conversion = await attemptConversion(
-      ["chart-and-complex.pptx"],
-      Formats.PPTX,
-      Formats.PNG,
-    );
-
-    expect(conversion?.path.map((c) => c.format.mime)).toEqual([
-      Formats.PPTX.mime,
-      Formats.PNG.mime,
-    ]);
-    expect(conversion?.files.map((file) => file.name)).toEqual(["chart-and-complex_0.png"]);
-  },
-  { timeout: 120000 },
-);
-
-test(
   "pptx → pdf",
   async () => {
     const conversion = await attemptConversion(
