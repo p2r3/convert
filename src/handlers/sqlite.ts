@@ -98,9 +98,9 @@ class sqliteHandler implements FormatHandler {
             const tableName = quoteIdent(file.name.replace(/\.csv$/i, ""));
             const header = result.data[0];
             if (!header?.length) throw new Error(`${file.name} has no header row.`);
-            const firstRow = result.data.at(1);
+            const rows = result.data.slice(1);
 
-            const schema = inferSchema(header, firstRow);
+            const schema = inferSchema(header, rows);
             const columns = schema.map(([name]) => quoteIdent(name));
             db.exec(
               `CREATE TABLE ${tableName} (${schema.map(([name, type]) => `${quoteIdent(name)} ${type}`).join(", ")})`,
@@ -111,7 +111,7 @@ class sqliteHandler implements FormatHandler {
             );
             try {
               db.transaction(() => {
-                for (const row of result.data.slice(1)) {
+                for (const row of rows) {
                   insert.bind(schema.map(([, type], i) => toSqlValue(row[i], type)));
                   insert.stepReset();
                 }
@@ -155,25 +155,25 @@ function quoteIdent(name: string): string {
 /** A CSV cell as a value to bind. */
 function toSqlValue(value: string | undefined, type: string): SqlValue {
   if (value === undefined || value === "") return null;
-  if (type !== "TEXT") {
-    const number = Number(value);
-    if (!Number.isNaN(number)) return number;
-  }
-  return value;
+  return type === "TEXT" ? value : Number(value);
 }
 
-function inferType(value: string | undefined): string {
-  if (value === undefined) return "TEXT";
-  if (!isNaN(Number(value))) {
-    if (Number.isInteger(Number(value))) return "INTEGER";
-    return "REAL";
-  }
-  return "TEXT";
+/** Whether a cell is still the same after being stored as a number, unlike "007", "+1" or "1E5". */
+function isPlainNumber(value: string): boolean {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return false;
+  if (!value.includes(".")) return Number.isSafeInteger(number) && String(number) === value;
+  // 1.50 and 1.5 are the same number
+  return String(number) === value.replace(/\.?0+$/, "");
 }
 
-function inferSchema(header: string[], row?: string[]): [string, string][] {
-  return header.map((h, i) => {
-    const type = inferType(row?.[i]);
-    return [h, type];
-  });
+/** Picks the type of a column from all of its cells, ignoring empty ones. */
+function inferType(cells: (string | undefined)[]): string {
+  const values = cells.filter((cell): cell is string => !!cell);
+  if (!values.length || !values.every(isPlainNumber)) return "TEXT";
+  return values.some((value) => value.includes(".")) ? "REAL" : "INTEGER";
+}
+
+function inferSchema(header: string[], rows: string[][]): [string, string][] {
+  return header.map((name, i) => [name, inferType(rows.map((row) => row[i]))]);
 }

@@ -1,6 +1,8 @@
 import {
+  AlphaAction,
   initializeImageMagick,
   Magick,
+  MagickColors,
   MagickFormat,
   MagickImageCollection,
   MagickReadSettings,
@@ -111,6 +113,10 @@ class ImageMagickHandler implements FormatHandler {
   ): Promise<FileData[]> {
     const inputMagickFormat = toMagickFormat(inputFormat.internal);
     const outputMagickFormat = toMagickFormat(outputFormat.internal);
+    const flattenAlpha =
+      outputFormat.mime === "image/jpeg" ||
+      outputMagickFormat === MagickFormat.Bmp2 ||
+      outputMagickFormat === MagickFormat.Bmp3;
 
     const inputSettings = new MagickReadSettings();
     inputSettings.format = inputMagickFormat;
@@ -165,6 +171,11 @@ class ImageMagickHandler implements FormatHandler {
                 image.resize(geometry);
               }
               if (quality) image.quality = quality;
+
+              if (flattenAlpha && image.hasAlpha) {
+                image.backgroundColor = MagickColors.White;
+                image.alpha(AlphaAction.Remove);
+              }
 
               outputCollection.push(image);
               frameIndex++;
