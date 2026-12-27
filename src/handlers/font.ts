@@ -208,9 +208,12 @@ function sfntToOtf(inputFile: FileData) {
   return { bytes, name };
 }
 
+const isWoff = (bytes: Uint8Array) => decode(bytes.subarray(0, 4)) === "wOFF";
+
 async function sfntToWoff2(inputFile: FileData): Promise<FileData> {
-  const font = parse(inputFile.bytes.buffer);
-  const sfnt = new Uint8Array(font.toArrayBuffer());
+  // Compress the font as it is: opentype.js drops tables such as kerning, and can't write many fonts at all.
+  // Only WOFF has to go through it, to get unpacked.
+  const sfnt = isWoff(inputFile.bytes) ? sfntToOtf(inputFile).bytes : inputFile.bytes;
 
   const bytes = ownedBytes(await compress(sfnt));
 

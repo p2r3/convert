@@ -109,6 +109,7 @@ const HANDLERS = {
   bruh: {},
   goldsrcBmp: {},
   xspf: {},
+  sshKey: {},
 } as const;
 
 // handlers can only be named things listed above
