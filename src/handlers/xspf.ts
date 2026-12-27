@@ -7,6 +7,7 @@ import { changeExt, decode, encode } from "src/common/index.ts";
 
 /** Version 1 of the format still uses the version 0 namespace. */
 const XSPF_NAMESPACE = "http://xspf.org/ns/0/";
+const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 
 /** An element inside an `<extension>`, in the same shape the JSON handlers use for XML. */
 interface ExtensionNode {
@@ -26,7 +27,19 @@ function childrenOf(parent: Element, name: string): Element[] {
 }
 
 const textOf = (element: Element) => element.textContent ?? "";
-const uriOf = (element: Element) => textOf(element).trim();
+
+function resolveUri(uri: string, base: string | undefined): string {
+  if (!uri || URL.canParse(uri) || !URL.canParse(uri, base)) return uri;
+  return new URL(uri, base).href;
+}
+
+function baseOf(element: Element): string | undefined {
+  const parent = element.parentNode instanceof Element ? baseOf(element.parentNode) : undefined;
+  const base = element.getAttributeNS(XML_NAMESPACE, "base")?.trim();
+  return base ? resolveUri(base, parent) : parent;
+}
+
+const uriOf = (element: Element) => resolveUri(textOf(element).trim(), baseOf(element));
 
 function readText(parent: Element, name: string): string | undefined {
   return childrenOf(parent, name).map(textOf)[0];
@@ -38,7 +51,7 @@ function readUri(parent: Element, name: string): string | undefined {
 
 /** Reads a non-negative integer. Anything else is left out, since it has no valid JSPF value. */
 function readInteger(parent: Element, name: string): number | undefined {
-  const text = readUri(parent, name);
+  const text = readText(parent, name)?.trim();
   return text !== undefined && /^\+?\d+$/.test(text) ? Number(text) : undefined;
 }
 
@@ -142,7 +155,7 @@ function xspfToJspf(xml: string) {
       location: readUri(root, "location"),
       identifier: readUri(root, "identifier"),
       image: readUri(root, "image"),
-      date: readUri(root, "date"),
+      date: readText(root, "date")?.trim(),
       license: readUri(root, "license"),
       attribution: readAttribution(root),
       link: readLinks(root),
