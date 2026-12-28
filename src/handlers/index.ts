@@ -52,6 +52,7 @@ const HANDLERS = {
   batToExe: {},
   htmlToExe: {},
   turbowarp: {},
+  lrc: {},
   textEncoding: {},
   libopenmpt: {},
   midiCodec: { import: "midiCodecHandler", from: "./midi.ts" },
