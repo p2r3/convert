@@ -83,6 +83,7 @@ const Formats = {
   // video
   MP4: new FormatDefinition("MPEG-4 Part 14", "mp4", "mp4", "video/mp4", Category.VIDEO),
   WMV: new FormatDefinition("Windows Media Video", "wmv", "wmv", "video/x-ms-asf", Category.VIDEO),
+  OGV: new FormatDefinition("Ogg Video", "ogv", "ogv", "video/ogg", Category.VIDEO),
   MTS: new FormatDefinition("AVCHD Video", "mts", "mts", "video/mp2t", Category.VIDEO),
   M2TS: new FormatDefinition("Blu-ray BDMV Video", "m2ts", "m2ts", "video/mp2t", Category.VIDEO),
 
@@ -147,6 +148,8 @@ const Formats = {
   BSON: new FormatDefinition("Binary JSON", "bson", "bson", "application/bson", Category.DATA),
   TOON: new FormatDefinition("Token-Oriented Object Notation", "toon", "toon", "text/toon", Category.DATA),
   XML: new FormatDefinition("Extensible Markup Language", "xml", "xml", "application/xml", Category.DATA),
+  XSPF: new FormatDefinition("XML Shareable Playlist Format", "xspf", "xspf", "application/xspf+xml", Category.DATA),
+  JSPF: new FormatDefinition("JSON Shareable Playlist Format", "jspf", "jspf", "application/jspf+json", Category.DATA),
   YML: new FormatDefinition("YAML Ain't Markup Language", "yaml", "yml", "application/yaml", Category.DATA),
   TOML: new FormatDefinition("Tom's Obvious, Minimal Language", "toml", "toml", "application/toml", Category.DATA),
   INI: new FormatDefinition("Initialization file", "ini", "ini", "text/plain", Category.DATA),
@@ -310,6 +313,10 @@ const Formats = {
   GMD: new FormatDefinition("GDShare Level", "gmd", "gmd", "application/x-gmd+xml", Category.DATA),
   GMD2: new FormatDefinition("GDShare Level Archive", "gmd2", "gmd2", "application/x-gmd2+zip", [Category.ARCHIVE, Category.DATA]),
   GDLVL: new FormatDefinition("Geometry Dash Level", "gdlvl", "gdlvl", "application/x-gdlvl", Category.DATA),
+
+  // keys
+  OPENSSH_KEY: new FormatDefinition("OpenSSH private key", "openssh-key", "key", "application/x-openssh-key", Category.DATA),
+  PPK: new FormatDefinition("PuTTY private key", "ppk", "ppk", "application/x-putty-private-key", Category.DATA),
 };
 
 export default Formats;
