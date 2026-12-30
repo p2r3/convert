@@ -79,6 +79,7 @@ const HANDLERS = {
   aperturePicture: {},
   xcf: {},
   textToPdf: {},
+  videoToPdf: {},
   pdfjs: {},
   mupdf: {},
   pdfparse: {},

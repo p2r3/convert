@@ -82,6 +82,7 @@ const Formats = {
 
   // video
   MP4: new FormatDefinition("MPEG-4 Part 14", "mp4", "mp4", "video/mp4", Category.VIDEO),
+  WEBM: new FormatDefinition("WebM", "webm", "webm", "video/webm", Category.VIDEO),
   WMV: new FormatDefinition("Windows Media Video", "wmv", "wmv", "video/x-ms-asf", Category.VIDEO),
   OGV: new FormatDefinition("Ogg Video", "ogv", "ogv", "video/ogg", Category.VIDEO),
   MTS: new FormatDefinition("AVCHD Video", "mts", "mts", "video/mp2t", Category.VIDEO),

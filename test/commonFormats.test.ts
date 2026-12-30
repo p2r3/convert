@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
+import { Document } from "mupdf";
 import puppeteer from "puppeteer";
 import { preview } from "vite";
 import type { FileData, FormatHandler, FileFormat, ConvertPathNode } from "../src/FormatHandler.js";
@@ -120,6 +121,22 @@ test(
     expect(conversion).toBeTruthy();
     expect(conversion!.path.map((c) => c.format.format)).toEqual(["mp4", "apng"]);
     expect(conversion?.files.length).toBe(1);
+  },
+  { timeout: 60000 },
+);
+
+test(
+  "mp4 → pdf preserves one page per frame",
+  async () => {
+    const conversion = await attemptConversion(["doom.mp4"], Formats.MP4, Formats.PDF);
+    expect(conversion?.files).toHaveLength(1);
+    const bytes = new Uint8Array(Object.values(conversion!.files[0].bytes));
+    const pdf = Document.openDocument(bytes, "application/pdf");
+    try {
+      expect(pdf.countPages()).toBe(24);
+    } finally {
+      pdf.destroy();
+    }
   },
   { timeout: 60000 },
 );
