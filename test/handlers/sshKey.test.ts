@@ -1158,9 +1158,14 @@ test("Miller-Rabin boundary primes are accepted", async () => {
   await expect(
     convertPpk(rsaPpkFromFactors(18446744073709551629n, PRIME_1024, 65537n)),
   ).resolves.toBeTruthy();
-  // Boundary value 2 as a factor: p=2 is prime and every other check passes
-  // (bounds, q congruence, iqmp, minimum size), so only the modulo-(p-1)
-  // congruence — impossible modulo 1 — can reject this key.
+});
+
+test("rejects invalid RSA factors <= 2", async () => {
+  const handler = await initializedHandler();
+  const convertPpk = (bytes: Uint8Array) => convert(handler, bytes, ppkFrom, opensshTo, "bad.ppk");
+
+  // 2 is prime, but it is not a valid RSA prime factor; validateKeyInfo
+  // explicitly rejects factors <= 2.
   await expect(convertPpk(rsaPpkFromFactors(2n, PRIME_1024, 65537n))).rejects.toThrow();
 });
 

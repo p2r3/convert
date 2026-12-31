@@ -426,7 +426,7 @@ async function validateKeyInfo(
 
   if (publicInfo.algorithm === "ssh-rsa" && privateInfo.algorithm === "ssh-rsa") {
     if (publicInfo.e < 3n || publicInfo.n <= 0n) throw corrupted();
-    if (privateInfo.d <= 0n || privateInfo.p <= 1n || privateInfo.q <= 1n) throw corrupted();
+    if (privateInfo.d <= 0n || privateInfo.p <= 2n || privateInfo.q <= 2n) throw corrupted();
     if (privateInfo.iqmp <= 0n) throw corrupted();
     if (privateInfo.p === privateInfo.q) throw corrupted();
     if (!isPrime(privateInfo.p) || !isPrime(privateInfo.q)) throw corrupted();
