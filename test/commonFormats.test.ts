@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { Document } from "mupdf";
+import { PDFDocument } from "mupdf";
 import puppeteer from "puppeteer";
 import { preview } from "vite";
 import type { FileData, FormatHandler, FileFormat, ConvertPathNode } from "../src/FormatHandler.js";
@@ -126,14 +126,22 @@ test(
 );
 
 test(
-  "mp4 → pdf preserves one page per frame",
+  "mp4 → pdf embeds the original video on a single page",
   async () => {
     const conversion = await attemptConversion(["doom.mp4"], Formats.MP4, Formats.PDF);
     expect(conversion?.files).toHaveLength(1);
     const bytes = new Uint8Array(Object.values(conversion!.files[0].bytes));
-    const pdf = Document.openDocument(bytes, "application/pdf");
+    const pdf = new PDFDocument(bytes);
     try {
-      expect(pdf.countPages()).toBe(24);
+      expect(pdf.countPages()).toBe(1);
+      const annotation = pdf.findPage(0).get("Annots", 0);
+      expect(annotation.get("Subtype").asName()).toBe("RichMedia");
+      const instance = annotation.get("RichMediaContent", "Configurations", 0, "Instances", 0);
+      expect(instance.get("Subtype").asName()).toBe("Video");
+      const video = pdf.getEmbeddedFileContents(instance.get("Asset"));
+      const original = await Bun.file(`${__dirname}/resources/doom.mp4`).bytes();
+      expect(video?.asUint8Array()).toEqual(original);
+      video?.destroy();
     } finally {
       pdf.destroy();
     }
