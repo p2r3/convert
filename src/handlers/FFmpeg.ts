@@ -549,7 +549,9 @@ class FFmpegHandler implements FormatHandler {
       }
     };
 
-    ctx?.log(`Command: ffmpeg ${command.map(a => (/[\s"'$&|;<>()*?]/.test(a) ? JSON.stringify(a) : a)).join(" ")}`);
+    ctx?.log(
+      `Command: ffmpeg ${command.map((a) => (/[\s"'$&|;<>()*?]/.test(a) ? JSON.stringify(a) : a)).join(" ")}`,
+    );
 
     const stdout = await this.execFFmpeg(command, { preRun, postRun, log, abort: ctx?.signal });
 
