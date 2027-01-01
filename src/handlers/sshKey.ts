@@ -33,8 +33,8 @@ interface KeyInfo {
 }
 
 const OPENSSH_MAGIC = encode("openssh-key-v1\0");
-const OPENSSH_BEGIN = encode("-----BEGIN OPENSSH PRIVATE KEY-----");
-const OPENSSH_END = encode("-----END OPENSSH PRIVATE KEY-----");
+const OPENSSH_BEGIN = "-----BEGIN OPENSSH PRIVATE KEY-----";
+const OPENSSH_END = "-----END OPENSSH PRIVATE KEY-----";
 const PPK_MAC_KEY_TEXT = encode("putty-private-key-file-mac-key");
 const BASE64_PATTERN = /^[A-Za-z0-9+/]*={0,2}$/;
 
@@ -165,7 +165,7 @@ function bytesToHex(bytes: Bytes) {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export function parseMpint(bytes: Bytes) {
+function parseMpint(bytes: Bytes) {
   // OpenSSH rejects bignums longer than SSHBUF_MAX_BIGNUM (2048) bytes, plus
   // at most one leading sign byte; at exactly 2049 bytes the first byte must
   // be the 0x00 positive-sign prefix. Larger values cannot be valid SSH keys.
@@ -195,146 +195,6 @@ function modInverse(value: bigint, modulus: bigint) {
   }
   if (oldR !== 1n) throw corrupted();
   return ((oldT % modulus) + modulus) % modulus;
-}
-
-function modPow(base: bigint, exponent: bigint, modulus: bigint) {
-  let result = 1n;
-  let power = ((base % modulus) + modulus) % modulus;
-  let exp = exponent;
-  while (exp > 0n) {
-    if ((exp & 1n) === 1n) result = (result * power) % modulus;
-    exp >>= 1n;
-    if (exp > 0n) power = (power * power) % modulus;
-  }
-  return result;
-}
-
-// oxfmt-ignore
-const SMALL_PRIMES = [2n, 3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n, 41n, 43n, 47n, 53n, 59n, 61n, 67n, 71n, 73n, 79n, 83n, 89n, 97n];
-
-// Uniformly random integer in [0, limit) by rejection sampling over
-// crypto.getRandomValues output. Sampling a wider range and reducing modulo
-// limit would bias low values, so out-of-range draws are discarded instead.
-function randomBigIntBelow(limit: bigint): bigint {
-  if (limit <= 1n) return 0n;
-  const bits = (limit - 1n).toString(2).length;
-  const byteLength = Math.ceil(bits / 8);
-  const excessBits = byteLength * 8 - bits;
-  for (;;) {
-    const bytes = new Uint8Array(byteLength);
-    crypto.getRandomValues(bytes);
-    if (excessBits > 0) bytes[0] &= 0xff >> excessBits;
-    let value = 0n;
-    for (const byte of bytes) value = (value << 8n) | BigInt(byte);
-    if (value < limit) return value;
-  }
-}
-
-function passesMillerRabinBase(value: bigint, d: bigint, s: bigint, base: bigint) {
-  let x = modPow(base, d, value);
-  if (x === 1n || x === value - 1n) return true;
-  for (let r = 1n; r < s; r++) {
-    x = (x * x) % value;
-    if (x === value - 1n) return true;
-  }
-  return false;
-}
-
-// Miller-Rabin primality test. Neither PuTTY nor OpenSSH checks that RSA
-// factors are prime when loading a key, so composite factors that satisfy
-// the congruence checks would otherwise pass validation.
-function isPrime(value: bigint) {
-  if (value < 2n) return false;
-  for (const prime of SMALL_PRIMES) {
-    if (value === prime) return true;
-    if (value % prime === 0n) return false;
-  }
-  let d = value - 1n;
-  let s = 0n;
-  while ((d & 1n) === 0n) {
-    d >>= 1n;
-    s++;
-  }
-  if (value < 1n << 64n) {
-    // Deterministic strong probable-prime bases for 64-bit inputs.
-    const bases = [2n, 325n, 9375n, 28178n, 450775n, 9780504n, 1795265022n];
-    for (const base of bases) {
-      const a = base % value;
-      if (a === 0n) continue;
-      if (!passesMillerRabinBase(value, d, s, a)) return false;
-    }
-    return true;
-  }
-  // Randomized rounds above 2^64: a uniformly random base in [2, value - 2]
-  // is a strong liar for an odd composite with probability at most 1/4, so
-  // 64 independent rounds bound the false-acceptance probability by
-  // (1/4)^64 = 2^-128, against any input including crafted pseudoprimes.
-  for (let round = 0; round < 64; round++) {
-    const base = 2n + randomBigIntBelow(value - 3n);
-    if (!passesMillerRabinBase(value, d, s, base)) return false;
-  }
-  return true;
-}
-
-const ED25519_P = (1n << 255n) - 19n;
-
-function edMod(value: bigint) {
-  const result = value % ED25519_P;
-  return result >= 0n ? result : result + ED25519_P;
-}
-
-function edInv(value: bigint) {
-  return modPow(value, ED25519_P - 2n, ED25519_P);
-}
-
-// Derive the Ed25519 public key for a 32-byte seed (RFC 8032 section 5.1),
-// using affine twisted-Edwards arithmetic over Curve25519.
-async function ed25519PublicKeyFromSeed(seed: Bytes) {
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-512", seed));
-  const clamped = hash.slice(0, 32);
-  clamped[0] &= 248;
-  clamped[31] &= 127;
-  clamped[31] |= 64;
-  let scalar = 0n;
-  for (let i = 31; i >= 0; i--) scalar = (scalar << 8n) | BigInt(clamped[i]);
-
-  const d = edMod(-121665n * edInv(121666n));
-  const by = edMod(4n * edInv(5n));
-  // Recover the base point x coordinate (even root), per RFC 8032.
-  const xx = edMod((by * by - 1n) * edInv(edMod(d * by * by + 1n)));
-  let bx = modPow(xx, (ED25519_P + 3n) / 8n, ED25519_P);
-  if (edMod(bx * bx - xx) !== 0n) {
-    const sqrtMinus1 = modPow(2n, (ED25519_P - 1n) / 4n, ED25519_P);
-    bx = edMod(bx * sqrtMinus1);
-  }
-  if (edMod(bx * bx - xx) !== 0n) throw corrupted();
-  if ((bx & 1n) === 1n) bx = ED25519_P - bx;
-
-  const add = (p: { x: bigint; y: bigint }, q: { x: bigint; y: bigint }) => {
-    const t = edMod(d * p.x * q.x * p.y * q.y);
-    return {
-      x: edMod((p.x * q.y + q.x * p.y) * edInv(edMod(1n + t))),
-      y: edMod((p.y * q.y + p.x * q.x) * edInv(edMod(1n - t))),
-    };
-  };
-
-  let result = { x: 0n, y: 1n };
-  let addend = { x: bx, y: by };
-  let remaining = scalar;
-  while (remaining > 0n) {
-    if ((remaining & 1n) === 1n) result = add(result, addend);
-    remaining >>= 1n;
-    if (remaining > 0n) addend = add(addend, addend);
-  }
-
-  const encoded = new Uint8Array(32);
-  let y = result.y;
-  for (let i = 0; i < 32; i++) {
-    encoded[i] = Number(y & 255n);
-    y >>= 8n;
-  }
-  if ((result.x & 1n) === 1n) encoded[31] |= 128;
-  return encoded;
 }
 
 function parseSshPublicBlob(blob: Bytes): PublicKeyInfo {
@@ -388,12 +248,12 @@ function parsePpkPrivateBlob(algorithm: Algorithm, blob: Bytes): PrivateKeyInfo 
   };
 }
 
-async function validateKeyInfo(
+function validateKeyInfo(
   algorithm: Algorithm,
   publicBlob: Bytes,
   privateBlob: Bytes,
   comment: Bytes,
-): Promise<KeyInfo> {
+): KeyInfo {
   const publicInfo = parseSshPublicBlob(publicBlob);
   if (publicInfo.algorithm !== algorithm) throw corrupted();
   const privateInfo = parsePpkPrivateBlob(algorithm, privateBlob);
@@ -404,7 +264,6 @@ async function validateKeyInfo(
     if (privateInfo.d <= 0n || privateInfo.p <= 2n || privateInfo.q <= 2n) throw corrupted();
     if (privateInfo.iqmp <= 0n) throw corrupted();
     if (privateInfo.p === privateInfo.q) throw corrupted();
-    if (!isPrime(privateInfo.p) || !isPrime(privateInfo.q)) throw corrupted();
     if (privateInfo.p * privateInfo.q !== publicInfo.n) throw corrupted();
     if (publicInfo.e >= publicInfo.n) throw corrupted();
     if (privateInfo.d >= publicInfo.n) throw corrupted();
@@ -415,12 +274,9 @@ async function validateKeyInfo(
     // OpenSSH requires a modulus of at least 1024 bits; a 1024-bit modulus
     // satisfies n >= 2^1023. Checked last so smaller invalid keys are still
     // rejected for their mathematical defects first.
-    if (publicInfo.n < 1n << 1023n) throw corrupted();
-  }
-
-  if (publicInfo.algorithm === "ssh-ed25519" && privateInfo.algorithm === "ssh-ed25519") {
-    const derivedPublicKey = await ed25519PublicKeyFromSeed(privateInfo.seed);
-    if (!bytesEqual(derivedPublicKey, publicInfo.publicKey)) throw corrupted();
+    if (publicInfo.n < 1n << 1023n) {
+      throw new Error("RSA keys smaller than 1024 bits are not supported");
+    }
   }
 
   return {
@@ -443,33 +299,15 @@ function validateOpenSshPadding(reader: ByteReader, privateSectionLength: number
   }
 }
 
-async function parseOpenSshPrivateKey(input: Bytes): Promise<KeyInfo> {
-  const lines = splitLines(input);
-  let lineIndex = 0;
-  while (lineIndex < lines.length && lines[lineIndex].length === 0) lineIndex++;
+function parseOpenSshPrivateKey(input: Bytes): KeyInfo {
+  const text = decode(input);
+  const beginIndex = text.indexOf(OPENSSH_BEGIN);
+  if (beginIndex === -1) throw new Error("This is not an OpenSSH private key");
+  const endIndex = text.indexOf(OPENSSH_END, beginIndex + OPENSSH_BEGIN.length);
+  if (endIndex === -1) throw corrupted();
 
-  if (lineIndex >= lines.length || !bytesEqual(lines[lineIndex], OPENSSH_BEGIN)) {
-    throw new Error("This is not an OpenSSH private key");
-  }
-  lineIndex++;
-
-  const base64Lines: string[] = [];
-  let foundEnd = false;
-  while (lineIndex < lines.length) {
-    const line = lines[lineIndex++];
-    if (bytesEqual(line, OPENSSH_END)) {
-      foundEnd = true;
-      break;
-    }
-    if (line.length === 0) throw corrupted();
-    base64Lines.push(decode(line));
-  }
-  if (!foundEnd) throw corrupted();
-  for (; lineIndex < lines.length; lineIndex++) {
-    if (lines[lineIndex].length !== 0) throw corrupted();
-  }
-
-  const bytes = base64ToBytes(base64Lines.join(""));
+  const base64 = text.slice(beginIndex + OPENSSH_BEGIN.length, endIndex).replace(/\s+/g, "");
+  const bytes = base64ToBytes(base64);
   const reader = new ByteReader(bytes);
   if (!bytesEqual(reader.readBytes(OPENSSH_MAGIC.length), OPENSSH_MAGIC)) throw corrupted();
 
@@ -509,7 +347,7 @@ async function parseOpenSshPrivateKey(input: Bytes): Promise<KeyInfo> {
     if (!bytesEqual(secret.subarray(32), publicInfo.publicKey)) throw corrupted();
 
     const privateBlob = encodeString(secret.subarray(0, 32));
-    return await validateKeyInfo(algorithm, publicBlob, privateBlob, comment);
+    return validateKeyInfo(algorithm, publicBlob, privateBlob, comment);
   }
 
   const nBytes = privateReader.readString();
@@ -526,7 +364,7 @@ async function parseOpenSshPrivateKey(input: Bytes): Promise<KeyInfo> {
   if (parseMpint(nBytes) !== publicInfo.n || parseMpint(eBytes) !== publicInfo.e) throw corrupted();
 
   const privateBlob = encodeStrings([dBytes, pBytes, qBytes, iqmpBytes]);
-  return await validateKeyInfo(algorithm, publicBlob, privateBlob, comment);
+  return validateKeyInfo(algorithm, publicBlob, privateBlob, comment);
 }
 
 function parsePpkHeaderLine(line: Bytes, prefix: string) {
@@ -641,7 +479,7 @@ async function parsePpk(input: Bytes): Promise<KeyInfo> {
   if (!constantTimeEqual(encode(macText), encode(actualMac)))
     throw new Error("PPK MAC validation failed");
 
-  return await validateKeyInfo(algorithm, publicResult.bytes, privateResult.bytes, comment);
+  return validateKeyInfo(algorithm, publicResult.bytes, privateResult.bytes, comment);
 }
 
 function constantTimeEqual(a: Bytes, b: Bytes) {
@@ -734,11 +572,7 @@ function writeOpenSsh(key: KeyInfo) {
   ]);
 
   const lines = wrapBase64(body, 70);
-  return encode(
-    ["-----BEGIN OPENSSH PRIVATE KEY-----", ...lines, "-----END OPENSSH PRIVATE KEY-----", ""].join(
-      "\n",
-    ),
-  );
+  return encode([OPENSSH_BEGIN, ...lines, OPENSSH_END, ""].join("\n"));
 }
 
 class sshKeyHandler implements FormatHandler {
@@ -757,7 +591,7 @@ class sshKeyHandler implements FormatHandler {
     if (inputFormat.internal === "openssh" && outputFormat.internal === "ppk") {
       const results: FileData[] = [];
       for (const file of inputFiles) {
-        const key = await parseOpenSshPrivateKey(file.bytes);
+        const key = parseOpenSshPrivateKey(file.bytes);
         results.push({
           name: changeExt(file.name, outputFormat.extension),
           bytes: await writePpk(key),
