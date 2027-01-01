@@ -926,12 +926,12 @@ export function buildMidi(table) {
 /**
  * Append a note-on + note-off pair to an event array (in-place).
  * @param {EventTable} events       target array
- * @param {number}        track        MIDI track index
- * @param {number}        channel      MIDI channel (0–15)
- * @param {number}        tick         start tick
- * @param {number}        note         MIDI note number (0–127)
- * @param {number}        durationTicks
- * @param {number}        [velocity=100]
+ * @param {number}     track        MIDI track index
+ * @param {number}     channel      MIDI channel (0–15)
+ * @param {number}     tick         start tick
+ * @param {number}     note         MIDI note number (0–127)
+ * @param {number}     durationTicks
+ * @param {number}     [velocity=100]
  */
 export function addNote(events, track, channel, tick, note, durationTicks, velocity = 100) {
   events.push(
