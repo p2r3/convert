@@ -175,16 +175,6 @@ export default function LoadingScreen({
         <p className="loading-detail" title={shownDetail}>
           {shownDetail}
         </p>
-        {(state === "running" || state === "done") &&
-          to?.mime === "application/pdf" &&
-          (from?.mime === "video/mp4" || from?.mime === "video/webm") && (
-            <p className="loading-playback-note">
-              Some PDF viewers only show a preview.{" "}
-              {from.mime === "video/mp4"
-                ? "For H.264 video, try Adobe Acrobat Reader or PDF.js 6.5.438."
-                : "For playback, try PDF.js 6.5.438 in a browser that supports WebM."}
-            </p>
-          )}
       </div>
 
       <div className="loading-metrics-card">

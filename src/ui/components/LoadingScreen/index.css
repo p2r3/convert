@@ -52,13 +52,6 @@
     margin-top: 0.5rem;
   }
 
-  .loading-playback-note {
-    max-width: 500px;
-    text-align: center;
-    color: var(--text-secondary);
-    font-size: 0.9rem;
-  }
-
   .loading-metrics-card {
     display: flex;
     flex-direction: column;
