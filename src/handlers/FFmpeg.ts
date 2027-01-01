@@ -312,6 +312,10 @@ class FFmpegHandler implements FormatHandler {
 
     for (const format of this.supportedFormats) {
       if (format.format === "adts") format.format = "aac";
+      if (format.format === Formats.LRC.format) {
+        format.mime = Formats.LRC.mime;
+        format.category = Formats.LRC.category;
+      }
     }
 
     // Add .qta (QuickTime Audio) support - uses same mov demuxer

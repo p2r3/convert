@@ -82,6 +82,7 @@ const Formats = {
 
   // video
   MP4: new FormatDefinition("MPEG-4 Part 14", "mp4", "mp4", "video/mp4", Category.VIDEO),
+  WEBM: new FormatDefinition("WebM", "webm", "webm", "video/webm", Category.VIDEO),
   WMV: new FormatDefinition("Windows Media Video", "wmv", "wmv", "video/x-ms-asf", Category.VIDEO),
   OGV: new FormatDefinition("Ogg Video", "ogv", "ogv", "video/ogg", Category.VIDEO),
   MTS: new FormatDefinition("AVCHD Video", "mts", "mts", "video/mp2t", Category.VIDEO),
@@ -126,6 +127,7 @@ const Formats = {
 
   // text
   TEXT: new FormatDefinition("Plain Text", "text", "txt", "text/plain", Category.TEXT),
+  LRC: new FormatDefinition("LRC lyrics", "lrc", "lrc", "text/x-lrc", Category.TEXT),
   TEXT_UTF8_NO_BOM: new FormatDefinition("Plain Text (UTF-8 without BOM)", "UTF-8 without BOM", "txt", "text/plain; charset=UTF-8 without BOM", Category.TEXT),
   TEXT_UTF8_BOM: new FormatDefinition("Plain Text (UTF-8 with BOM)", "UTF-8 with BOM", "txt", "text/plain; charset=UTF-8 with BOM", Category.TEXT),
   TEXT_UTF16LE: new FormatDefinition("Plain Text (UTF-16 LE)", "UTF-16 LE", "txt", "text/plain; charset=UTF-16LE", Category.TEXT),
