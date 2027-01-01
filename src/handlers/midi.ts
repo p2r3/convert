@@ -18,6 +18,7 @@ import { changeExt, decode, encode, ownedBytes, stripExt } from "src/common/inde
 import { blobToCanvas, canvasToBlob, createCanvas } from "src/common/canvas.ts";
 import { Settings } from "src/Settings.ts";
 import type { ConvertContext } from "src/ui/ProgressStore.ts";
+import type { EventTable } from "./midi/midifilelib.types.ts";
 
 const SAMPLE_RATE = 44100;
 const BUFFER_FRAMES = 4096;
@@ -111,7 +112,7 @@ export class midiCodecHandler implements FormatHandler {
 
       // Step 1: input -> event table
 
-      let table: any[];
+      let table: EventTable;
 
       if (inputFormat.internal === "png") {
         // PNG spectrogram: decode pixels then extract notes
