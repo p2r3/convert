@@ -1,22 +1,25 @@
-import { BufferSource, CanvasSink, Input, MP4, WEBM, type InputVideoTrack } from "mediabunny";
+import { BufferSource, Input, MP4, VideoSampleSink, WEBM, type InputVideoTrack } from "mediabunny";
 import { Image, PDFDocument } from "mupdf";
 import Formats from "src/Formats.ts";
 import type { FileData, FileFormat, FormatHandler } from "../FormatHandler.ts";
 import { changeExt } from "src/common/index.ts";
 import type { ConvertContext } from "src/ui/ProgressStore.ts";
 
-/** Returns a JPEG of a frame near the start, or undefined if the browser can't decode the video. */
 async function renderPoster(track: InputVideoTrack) {
   if (!(await track.canDecode())) return undefined;
-  // Videos often fade in from black, so skip up to a second.
   const start = await track.getFirstTimestamp();
   const end = await track.computeDuration();
-  const frame = await new CanvasSink(track).getCanvas(Math.min(start + 1, (start + end) / 2));
-  if (!frame) return undefined;
-  const { canvas } = frame;
-  return "convertToBlob" in canvas
-    ? await (await canvas.convertToBlob({ type: "image/jpeg", quality: 0.9 })).bytes()
-    : Uint8Array.fromBase64(canvas.toDataURL("image/jpeg", 0.9).split(",")[1]);
+  const time = Math.min(start + 1, (start + end) / 2);
+  const sample = await new VideoSampleSink(track).getSample(time);
+  if (!sample) return undefined;
+  try {
+    const canvas = new OffscreenCanvas(sample.displayWidth, sample.displayHeight);
+    sample.draw(canvas.getContext("2d")!, 0, 0);
+    const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.9 });
+    return await blob.bytes();
+  } finally {
+    sample.close();
+  }
 }
 
 function embedVideo(
@@ -41,7 +44,6 @@ function embedVideo(
       Configurations: [configuration],
     });
 
-    // Draw the poster on the page too, for readers that ignore RichMedia annotations.
     const scale = 600 / Math.max(videoWidth, videoHeight);
     const width = videoWidth * scale;
     const height = videoHeight * scale;
@@ -81,7 +83,6 @@ function embedVideo(
       .getTrailer()
       .get("Root")
       .put("Extensions", { ADBE: { BaseVersion: "1.7", ExtensionLevel: 3 } });
-    // Don't compress, deflating the video is slow and runs out of memory on large files.
     const buffer = pdf.saveToBuffer("");
     try {
       return new Uint8Array(buffer.asUint8Array());
