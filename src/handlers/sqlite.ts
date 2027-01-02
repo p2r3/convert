@@ -10,6 +10,7 @@ class sqliteHandler implements FormatHandler {
   public supportedFormats = [
     Formats.SQLITE3.builder("sqlite3").fromTo(),
     Formats.ITDB.builder("sqlite3").from(),
+    Formats.DHT.builder("sqlite3").from(),
     // Lossy because extracts only tables
     Formats.CSV.builder("csv").fromTo(),
   ];

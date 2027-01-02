@@ -276,6 +276,7 @@ const Formats = {
   // databases
   SQLITE3: new FormatDefinition("SQLite3", "sqlite3", "db", "application/vnd.sqlite3", Category.DATABASE),
   ITDB: new FormatDefinition("iTunes Database", "itdb", "itdb", "application/vnd.sqlite3", Category.DATABASE),
+  DHT: new FormatDefinition("Discord History Tracker", "dht", "dht", "application/vnd.sqlite3", Category.DATABASE),
 
   // games - Minecraft
   NBT: new FormatDefinition("Named Binary Tag", "nbt", "nbt", "application/x-minecraft-nbt", Category.DATA),
