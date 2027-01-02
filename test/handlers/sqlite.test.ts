@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import Formats from "../../src/Formats.ts";
+import { detectFormatMatches } from "../../src/detectFormat.ts";
 import sqliteHandler from "../../src/handlers/sqlite.ts";
 
 const csvFormat = Formats.CSV.builder("csv").fromTo();
@@ -38,4 +39,38 @@ test("CSV to SQLite still uses number columns for plain numbers", async () => {
   const { database, csv } = await roundTrip("count,price,note\n5,1.50,a\n,-2,b\n-7,0.25,3\n");
   expect(database).toContain('"count" INTEGER, "price" REAL, "note" TEXT');
   expect(csv).toBe("count,price,note\n5,1.5,a\n,-2,b\n-7,0.25,3\n");
+});
+
+test("detects Discord History Tracker databases by their .dht extension", () => {
+  const handler = new sqliteHandler();
+  const [match] = detectFormatMatches(
+    { name: "history.dht", type: "application/vnd.sqlite3" },
+    handler.supportedFormats,
+  );
+  expect(match.format.format).toBe("dht");
+  expect(match.match).toBe("exact");
+
+  const [inferred] = detectFormatMatches({ name: "history.dht" }, handler.supportedFormats);
+  expect(inferred.format.format).toBe("dht");
+  expect(inferred.match).toBe("extension");
+});
+
+test("Discord History Tracker databases export their tables as CSV", async () => {
+  const handler = new sqliteHandler();
+  const dhtFormat = handler.supportedFormats.find((format) => format.format === "dht")!;
+  const csv = 'id,author,content\n1,alice,hello\n2,bob,"hi, world"\n';
+
+  const [database] = await handler.doConvert(
+    [{ name: "messages.csv", bytes: new TextEncoder().encode(csv) }],
+    csvFormat,
+    sqliteFormat,
+  );
+  const [output] = await handler.doConvert(
+    [{ name: "history.dht", bytes: database.bytes }],
+    dhtFormat,
+    csvFormat,
+  );
+
+  expect(output.name).toBe("messages.csv");
+  expect(new TextDecoder().decode(output.bytes)).toBe(csv);
 });
