@@ -32,6 +32,14 @@ test("draws embedded images with characters and keeps the text around them", asy
   );
 });
 
+test("keeps image descriptions and captions", async () => {
+  const image = '<img src="data:image/png;base64,AAAA" alt="a cat">';
+  const figure = `<figure>${image}<figcaption>My cat</figcaption></figure>`;
+  const text = "<pre><code>@@\n</code></pre>";
+  expect(await replaceImagesWithText(image)).toBe(text + image);
+  expect(await replaceImagesWithText(figure)).toBe(text + figure);
+});
+
 test("leaves images it can't read as they are", async () => {
   const html = '<img src="cat.png"><img src="data:image/heic;base64,AAAA">';
   expect(await replaceImagesWithText(html)).toBe(html);

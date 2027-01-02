@@ -34,7 +34,9 @@ async function getVideoFrame(bytes: Uint8Array<ArrayBuffer>) {
 /** Replaces each embedded video with an image of one frame. */
 export async function replaceVideosWithImages(html: string): Promise<string> {
   const document = parseHtml(html);
-  for (const video of document.querySelectorAll("video")) {
+  const videos = document.querySelectorAll("video");
+  if (!videos.length) return html;
+  for (const video of videos) {
     const src = video.getAttribute("src") ?? video.querySelector("source")?.getAttribute("src");
     try {
       const file = readDataUri(src, "video");
@@ -53,8 +55,10 @@ export async function replaceVideosWithImages(html: string): Promise<string> {
 /** Replaces each embedded image with a drawing made of text characters. */
 export async function replaceImagesWithText(html: string): Promise<string> {
   const document = parseHtml(html);
+  const images = document.querySelectorAll("img");
+  if (!images.length) return html;
   const bundle = createCanvas();
-  for (const image of document.querySelectorAll("img")) {
+  for (const image of images) {
     try {
       const file = readDataUri(image.getAttribute("src"), "image");
       if (!file) continue;
@@ -64,7 +68,10 @@ export async function replaceImagesWithText(html: string): Promise<string> {
       const code = document.createElement("code");
       code.textContent = canvasToText(bundle);
       pre.append(code);
-      image.replaceWith(pre);
+      const figure = image.closest("figure");
+      (figure ?? image).before(pre);
+      // Pandoc still writes the image description or caption, so keep the image if it has one.
+      if (!figure && !image.getAttribute("alt")) image.remove();
     } catch {
       // The browser can't decode this image, so leave it as it is.
     }
