@@ -1,26 +1,10 @@
-import { BufferSource, Input, MP4, VideoSampleSink, WEBM, type InputVideoTrack } from "mediabunny";
+import { BufferSource, Input, MP4, WEBM } from "mediabunny";
 import { Image, PDFDocument } from "mupdf";
 import Formats from "src/Formats.ts";
 import type { FileData, FileFormat, FormatHandler } from "../FormatHandler.ts";
 import { changeExt } from "src/common/index.ts";
+import { renderPoster } from "src/common/videoPoster.ts";
 import type { ConvertContext } from "src/ui/ProgressStore.ts";
-
-async function renderPoster(track: InputVideoTrack) {
-  if (!(await track.canDecode())) return undefined;
-  const start = await track.getFirstTimestamp();
-  const end = await track.computeDuration();
-  const time = Math.min(start + 1, (start + end) / 2);
-  const sample = await new VideoSampleSink(track).getSample(time);
-  if (!sample) return undefined;
-  try {
-    const canvas = new OffscreenCanvas(sample.displayWidth, sample.displayHeight);
-    sample.draw(canvas.getContext("2d")!, 0, 0);
-    const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.9 });
-    return await blob.bytes();
-  } finally {
-    sample.close();
-  }
-}
 
 function embedVideo(
   file: FileData,
