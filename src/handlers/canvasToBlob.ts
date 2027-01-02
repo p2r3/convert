@@ -1,6 +1,5 @@
 import Formats from "src/Formats.ts";
 import type { FileData, FileFormat, FormatHandler } from "../FormatHandler.ts";
-import { imageToText, rgbaToGrayscale } from "built/image-to-txt/src/convert.ts";
 import { InitializationError } from "src/errors.ts";
 import {
   blobToCanvas,
@@ -10,6 +9,7 @@ import {
   resolveSize,
   type CanvasBundle,
 } from "src/common/canvas.ts";
+import { canvasToText } from "src/common/canvasToText.ts";
 import type { FormatOptions } from "src/Settings.ts";
 import { changeExt, decode, encode } from "src/common/index.ts";
 import type { ConvertContext } from "src/ui/ProgressStore.ts";
@@ -108,26 +108,7 @@ class canvasToBlobHandler implements FormatHandler {
 
       let bytes: Uint8Array<ArrayBuffer>;
       if (outputFormat.mime === "text/plain") {
-        const pixels = canvasCtx.getImageData(0, 0, canvas.width, canvas.height);
-        bytes = encode(
-          imageToText({
-            width() {
-              return pixels.width;
-            },
-            height() {
-              return pixels.height;
-            },
-            getPixel(x: number, y: number) {
-              const index = (y * pixels.width + x) * 4;
-              return rgbaToGrayscale(
-                pixels.data[index] / 255,
-                pixels.data[index + 1] / 255,
-                pixels.data[index + 2] / 255,
-                pixels.data[index + 3] / 255,
-              );
-            },
-          }),
-        );
+        bytes = encode(canvasToText(this.#bundle));
       } else {
         resizeCanvas(this.#bundle, resolveSize(canvas.width, canvas.height, options));
         if (outputFormat.mime === "image/jpeg") {

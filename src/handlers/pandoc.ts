@@ -13,6 +13,7 @@ import {
   preprocessHtmlForTypst,
 } from "./typst.ts";
 import { changeExt, decode, encode } from "src/common/index.ts";
+import { replaceImagesWithText, replaceVideosWithImages } from "./htmlMediaToText.ts";
 
 // outputs whose pandoc template can include a table of contents
 // oxfmt-ignore
@@ -283,9 +284,16 @@ class pandocHandler implements FormatHandler {
       const shouldNormalizeHtmlForTypst =
         inputFormat.internal === "html" &&
         (outputFormat.internal === "pdf" || outputFormat.internal === "typst");
-      const sourceBytes = shouldNormalizeHtmlForTypst
+      let sourceBytes = shouldNormalizeHtmlForTypst
         ? encode(preprocessHtmlForTypst(decode(inputFile.bytes)))
         : inputFile.bytes;
+      // Pandoc drops videos, and plain text can't show images either.
+      const isPlainText = outputFormat.internal === "plain";
+      if (inputFormat.internal === "html" && (isPlainText || outputFormat.extension === "md")) {
+        let html = await replaceVideosWithImages(decode(inputFile.bytes));
+        if (isPlainText) html = await replaceImagesWithText(html);
+        sourceBytes = encode(html);
+      }
       const files: Record<string, any> = {
         [vfsInputName]: new Blob([sourceBytes]),
       };
