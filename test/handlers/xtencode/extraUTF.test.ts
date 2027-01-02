@@ -70,5 +70,16 @@ test("behaviour described in Annex B", () => {
   // -EBCDIC
   expect(FEFF(decodeUTFEBCDIC)).toThrow();
   // expect(FFFF(encodeUTFEBCDIC)).toThrow(); // should not rather than can not
-  expect(FEFF(decodeUTFEBCDIC)).toThrow();
+  expect(FFFE(decodeUTFEBCDIC)).toThrow();
 });
+
+import { encodeUTF5, decodeUTF5, encodeUTF6, decodeUTF6 } from "../../../src/handlers/xtencode/extraUTF.ts";
+test("is.s.u-tokyo.ac.jp (add www if you want to go there)", () => {
+  expect(encodeUTF5("\u60c5\u5831.\u7406.\u6771\u5927.\u5b66.\u65e5\u672c")).toBe("M0C5L831.N406.M771L927.LB66.M5E5M72C");
+  expect(decodeUTF5("M0C5L831.N406.M771L927.LB66.M5E5M72C")).toBe("\u60c5\u5831.\u7406.\u6771\u5927.\u5b66.\u65e5\u672c"); // implied by the converse
+})
+
+import {describe, it} from "bun:test"
+describe("console.log",()=>{
+  it("is console.log",console.log);
+})
